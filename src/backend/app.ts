@@ -127,7 +127,7 @@ app.get("/api/health", (req, res) => {
 });
 
 // Dynamic XML Sitemap for Search Engines
-app.get("/api/sitemap.xml", async (req, res) => {
+app.get(["/sitemap.xml", "/api/sitemap.xml"], async (req, res) => {
   const primaryPages = [
     { path: "", priority: "1.0", changefreq: "weekly" },
     { path: "projects", priority: "0.8", changefreq: "weekly" },
