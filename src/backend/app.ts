@@ -1,6 +1,8 @@
 import express from "express";
 import cors from "cors";
 import { GoogleGenAI, Type } from "@google/genai";
+import fs from "fs";
+import path from "path";
 
 export const app = express();
 
@@ -141,27 +143,134 @@ app.get(["/sitemap.xml", "/api/sitemap.xml"], async (req, res) => {
   ];
 
   const blogUrls: string[] = [];
+  const projectUrls: string[] = [];
+
+  // Configuration values with defaults
+  let projectId = "ai-studio-applet-webapp-154f4";
+  let databaseId = "ai-studio-a446ed7f-70ac-4b33-acf2-6caf25f3a985";
+  let apiKey = "AIzaSyBJirCMmeTQFTJsWo3XOJtVghS1WwAuh6o";
+
   try {
-    const projectId = "ai-studio-applet-webapp-154f4";
-    const databaseId = "ai-studio-a446ed7f-70ac-4b33-acf2-6caf25f3a985";
-    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/${databaseId}/documents/blogs`;
-    
-    const response = await fetch(url);
+    const configPath = path.join(process.cwd(), "firebase-applet-config.json");
+    if (fs.existsSync(configPath)) {
+      const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+      if (config.projectId) projectId = config.projectId;
+      if (config.firestoreDatabaseId) databaseId = config.firestoreDatabaseId;
+      if (config.apiKey) apiKey = config.apiKey;
+    }
+  } catch (err) {
+    console.error("Error loading sitemap firebase config:", err);
+  }
+
+  // 1. Fetch Blogs using StructuredQuery (to bypass security rules list limitation)
+  try {
+    const blogUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/${databaseId}/documents:runQuery?key=${apiKey}`;
+    const blogQueryBody = {
+      structuredQuery: {
+        from: [{ collectionId: "blogs" }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: "status" },
+            op: "EQUAL",
+            value: { stringValue: "published" }
+          }
+        }
+      }
+    };
+
+    console.log(`[Sitemap] Executing structured query for published blogs...`);
+    const response = await fetch(blogUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(blogQueryBody)
+    });
+
+    if (response.ok) {
+      const results = await response.json();
+      if (Array.isArray(results)) {
+        for (const resItem of results) {
+          const doc = resItem.document;
+          if (doc && doc.fields) {
+            const slug = doc.fields.slug?.stringValue || "";
+            if (slug) {
+              blogUrls.push(slug);
+            }
+          }
+        }
+        console.log(`[Sitemap] Successfully extracted ${blogUrls.length} published blog slugs.`);
+      }
+    } else {
+      const errText = await response.text();
+      console.warn(`[Sitemap] Blogs structured query returned status ${response.status}:`, errText);
+    }
+  } catch (error) {
+    console.error("[Sitemap] Error fetching blogs via structured query:", error);
+  }
+
+  // Fallback for blogs (standard GET list)
+  if (blogUrls.length === 0) {
+    try {
+      console.log(`[Sitemap] Trying standard blogs collection GET fallback...`);
+      const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/${databaseId}/documents/blogs?key=${apiKey}`;
+      const response = await fetch(url);
+      if (response.ok) {
+        const data = await response.json();
+        if (data && Array.isArray(data.documents)) {
+          for (const doc of data.documents) {
+            const fields = doc.fields || {};
+            const status = fields.status?.stringValue || "";
+            const slug = fields.slug?.stringValue || "";
+            if (status === "published" && slug) {
+              blogUrls.push(slug);
+            }
+          }
+        }
+      }
+    } catch (fallbackError) {
+      console.error("[Sitemap] Blogs fallback GET failed:", fallbackError);
+    }
+  }
+
+  // 2. Fetch Projects from Firestore
+  try {
+    console.log(`[Sitemap] Fetching projects from Firestore...`);
+    const projectsUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/${databaseId}/documents/projects?key=${apiKey}`;
+    const response = await fetch(projectsUrl);
     if (response.ok) {
       const data = await response.json();
       if (data && Array.isArray(data.documents)) {
         for (const doc of data.documents) {
-          const fields = doc.fields || {};
-          const status = fields.status?.stringValue || "";
-          const slug = fields.slug?.stringValue || "";
-          if (status === "published" && slug) {
-            blogUrls.push(slug);
+          const docName = doc.name || "";
+          const id = docName.split("/").pop() || "";
+          if (id) {
+            projectUrls.push(id);
           }
         }
+        console.log(`[Sitemap] Successfully extracted ${projectUrls.length} projects from Firestore.`);
       }
+    } else {
+      const errText = await response.text();
+      console.warn(`[Sitemap] Projects fetch returned status ${response.status}:`, errText);
     }
   } catch (error) {
-    console.error("Error generating dynamic sitemap from Firestore:", error);
+    console.error("[Sitemap] Error fetching projects:", error);
+  }
+
+  // Combine Firestore projects with default/mock projects to ensure the sitemap is rich and complete
+  const mockProjectSlugs = [
+    "ichiban-group",
+    "airware-solutions",
+    "airware-cloud-utility",
+    "sundhed-himalayan-salt",
+    "global-choice-products",
+    "the-north-49-strategic",
+    "royal-driven-london",
+    "pkbazaar-marketplace"
+  ];
+
+  const uniqueProjectUrls = new Set<string>(mockProjectSlugs);
+  for (const url of projectUrls) {
+    uniqueProjectUrls.add(url);
   }
 
   const today = new Date().toISOString().split('T')[0];
@@ -178,12 +287,22 @@ app.get(["/sitemap.xml", "/api/sitemap.xml"], async (req, res) => {
     xml += `  </url>\n`;
   }
 
-  // Add dynamic blogs
+  // Add dynamic blog pages
   for (const slug of blogUrls) {
     xml += `  <url>\n`;
     xml += `    <loc>https://whalessolution.com/blog/${slug}</loc>\n`;
     xml += `    <lastmod>${today}</lastmod>\n`;
     xml += `    <changefreq>weekly</changefreq>\n`;
+    xml += `    <priority>0.8</priority>\n`;
+    xml += `  </url>\n`;
+  }
+
+  // Add projects (anchored links so search engines catalog project sections)
+  for (const projId of uniqueProjectUrls) {
+    xml += `  <url>\n`;
+    xml += `    <loc>https://whalessolution.com/projects#${projId}</loc>\n`;
+    xml += `    <lastmod>${today}</lastmod>\n`;
+    xml += `    <changefreq>monthly</changefreq>\n`;
     xml += `    <priority>0.7</priority>\n`;
     xml += `  </url>\n`;
   }
