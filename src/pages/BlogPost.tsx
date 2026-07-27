@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { getBlogBySlug, Blog as BlogType } from '../services/blogService';
 import { Calendar, ArrowLeft, Loader2, Share2, Info } from 'lucide-react';
 // motion removed as it was unused
+import SEO from '../components/SEO';
 
 import ReactMarkdown from 'react-markdown';
 
@@ -49,6 +50,34 @@ export default function BlogPost() {
 
   return (
     <article className="pt-32 pb-24">
+      <SEO 
+        title={post.title}
+        description={post.excerpt || `Read ${post.title} on Whales Solution blog. Insights into software development, advanced AI agents, enterprise scaling, and SEO.`}
+        keywords={post.tags?.join(', ') || 'software, technology, marketing, AI, Whales Solution'}
+        ogImage={post.coverImage || '/logo.png'}
+        ogType="article"
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'BlogPosting',
+          'headline': post.title,
+          'image': post.coverImage || 'https://whalessolution.com/logo.png',
+          'datePublished': post.createdAt?.toDate ? post.createdAt.toDate().toISOString() : new Date().toISOString(),
+          'author': {
+            '@type': 'Organization',
+            'name': 'Whales Solution',
+            'url': 'https://whalessolution.com'
+          },
+          'publisher': {
+            '@type': 'Organization',
+            'name': 'Whales Solution',
+            'logo': {
+              '@type': 'ImageObject',
+              'url': 'https://whalessolution.com/logo.png'
+            }
+          },
+          'description': post.excerpt || `Insightful industry analysis regarding ${post.title}.`
+        }}
+      />
       <div className="max-w-3xl mx-auto px-6">
         <Link to="/blog" className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-text-muted hover:text-white transition-colors mb-12">
           <ArrowLeft size={14} /> Back to Blog

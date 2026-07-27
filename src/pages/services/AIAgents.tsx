@@ -1,10 +1,28 @@
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { Bot, Sparkles, Cpu, Zap, MessageSquare, BrainCircuit } from 'lucide-react';
+import SEO from '../../components/SEO';
 
 const AIAgentsPage = () => {
   return (
     <div className="pt-24 pb-20 px-6 md:px-[8%] min-h-screen bg-bg-base text-white">
+      <SEO 
+        title="Autonomous AI Agents & LLM Integration"
+        description="Deploy autonomous AI agents and custom LLM integrations that automate complex corporate workflows, streamline customer service, and unlock data intelligence."
+        keywords="AI agents, autonomous AI, LLM integration, custom AI development, business process automation, Whales Solution"
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          'name': 'AI Integration & Autonomous Agents',
+          'provider': {
+            '@type': 'Organization',
+            'name': 'Whales Solution',
+            'url': 'https://whalessolution.com'
+          },
+          'serviceType': 'Artificial Intelligence Systems, Workflow Automation, Machine Intelligence',
+          'description': 'Deploying specialized autonomous AI Agents, custom LLM fine-tuning, and context-aware business process units integrated with Slack, CRM, and databases.'
+        }}
+      />
         <motion.div 
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}

@@ -1,10 +1,28 @@
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { Megaphone, Users, MessageSquare, PieChart, Sparkles, Share2 } from 'lucide-react';
+import SEO from '../../components/SEO';
 
 const DigitalMarketingPage = () => {
   return (
     <div className="pt-24 pb-20 px-6 md:px-[8%] min-h-screen bg-bg-base">
+      <SEO 
+        title="Data-Driven Digital Marketing & Brand Strategy"
+        description="Accelerate business growth with premium digital marketing, social media management, organic brand strategy, and high-impact content ecosystems."
+        keywords="digital marketing, social media management, organic brand strategy, marketing consultant, content ecosystem, Whales Solution"
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          'name': 'Digital Marketing Services',
+          'provider': {
+            '@type': 'Organization',
+            'name': 'Whales Solution',
+            'url': 'https://whalessolution.com'
+          },
+          'serviceType': 'Social Media Growth, Conversion Rate Optimization, Audience Analytics',
+          'description': 'Comprehensive growth marketing campaigns, paid acquisition, conversion rate optimization, and brand reputation management for global enterprise businesses.'
+        }}
+      />
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}

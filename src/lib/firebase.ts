@@ -9,6 +9,7 @@ const app = initializeApp(firebaseConfig);
 // Initialize Firestore with long polling to bypass potential websocket/proxy issues in some environments
 export const db = initializeFirestore(app, {
   experimentalForceLongPolling: true,
+  useFetchStreams: false,
 }, firebaseConfig.firestoreDatabaseId);
 
 export const auth = getAuth(app);

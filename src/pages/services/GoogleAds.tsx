@@ -1,10 +1,28 @@
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { Target, MousePointer2, TrendingUp, BarChart3, ShieldCheck, DollarSign } from 'lucide-react';
+import SEO from '../../components/SEO';
 
 const GoogleAdsPage = () => {
   return (
     <div className="pt-24 pb-20 px-6 md:px-[8%] min-h-screen bg-bg-base text-white">
+      <SEO 
+        title="High-ROI Google Ads & Paid Search (PPC)"
+        description="Maximize your pay-per-click ROI. Our Google Ads certified experts design hyper-targeted, high-conversion PPC campaigns optimized for qualified leads."
+        keywords="Google Ads PPC services, pay-per-click agency, search engine marketing, high conversion leads, paid search campaign, Whales Solution"
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          'name': 'Google Ads & PPC Management',
+          'provider': {
+            '@type': 'Organization',
+            'name': 'Whales Solution',
+            'url': 'https://whalessolution.com'
+          },
+          'serviceType': 'Pay-Per-Click Marketing, Bid Optimization, Remarketing campaigns',
+          'description': 'Advanced search, display, and remarketing ad management that targets high-value buyer intent to secure maximum return on ad spend (ROAS).'
+        }}
+      />
         <motion.div 
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}

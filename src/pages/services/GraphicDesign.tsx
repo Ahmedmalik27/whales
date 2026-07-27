@@ -1,10 +1,28 @@
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { Palette, PenTool, Layers, Box, Monitor } from 'lucide-react';
+import SEO from '../../components/SEO';
 
 const GraphicDesignPage = () => {
   return (
     <div className="pt-24 pb-20 px-6 md:px-[8%] min-h-screen bg-bg-base text-white">
+      <SEO 
+        title="Enterprise UI/UX Graphic Design Agency"
+        description="Transform digital customer experiences with premium UI/UX interfaces, human-centric design, vector asset production, and bespoke creative branding."
+        keywords="UI/UX design agency, graphic design services, enterprise UI/UX, product design, branding and identity, Whales Solution"
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          'name': 'UI/UX Design & Branding Systems',
+          'provider': {
+            '@type': 'Organization',
+            'name': 'Whales Solution',
+            'url': 'https://whalessolution.com'
+          },
+          'serviceType': 'Corporate Branding, Graphic Design, Interface Engineering',
+          'description': 'Human-centric UI/UX layouts, 3D assets, identity systems, and unified, professional design guidelines built to command authority and convert traffic.'
+        }}
+      />
         <motion.div 
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}

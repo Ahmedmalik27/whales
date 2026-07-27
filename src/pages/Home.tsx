@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Code2, Search, Share2, Cpu, TrendingUp, ArrowUpRight, CheckCircle2, AlertCircle, Mail, Loader2 } from 'lucide-react';
 import { getProjects, Project as ProjectType } from '../services/projectService';
 import { MOCK_PROJECTS } from '../constants';
+import SEO from '../components/SEO';
 
 export default function Home() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -133,6 +134,29 @@ export default function Home() {
 
   return (
     <div className="overflow-x-hidden">
+      <SEO 
+        title="Enterprise AI & Custom Software Development"
+        description="Whales Solution delivers enterprise-grade custom software development, advanced AI agents, technical SEO services, and high-performance digital marketing solutions."
+        keywords="Custom Software Development, Enterprise AI, AI Agents, Technical SEO Services, Digital Marketing Company, SaaS Development"
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'Organization',
+          'name': 'Whales Solution',
+          'alternateName': 'Whales Software & SEO',
+          'url': 'https://whalessolution.com',
+          'logo': 'https://whalessolution.com/logo.png',
+          'sameAs': [
+            'https://github.com/Ahmedmalik27/whales'
+          ],
+          'contactPoint': {
+            '@type': 'ContactPoint',
+            'telephone': '+447438373644',
+            'contactType': 'sales',
+            'areaServed': ['US', 'GB', 'PK'],
+            'availableLanguage': 'en'
+          }
+        }}
+      />
       {/* Hero Section */}
       <section id="home" className="relative min-h-[90vh] md:h-screen flex flex-col items-center justify-center pt-20 md:pt-24">
         <div className="hero-spotlight" />

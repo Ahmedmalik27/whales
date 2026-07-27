@@ -1,10 +1,28 @@
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { Search, TrendingUp, BarChart, Globe, Zap, Target } from 'lucide-react';
+import SEO from '../../components/SEO';
 
 const SEOPage = () => {
   return (
     <div className="pt-24 pb-20 px-6 md:px-[8%] min-h-screen bg-bg-base">
+      <SEO 
+        title="Enterprise SEO Services & Technical Audits"
+        description="Boost search visibility and capture high-intent organic traffic with data-driven enterprise SEO, technical code audits, and authoritative link building."
+        keywords="Enterprise SEO services, technical SEO audit, authority link building, content marketing, search engine optimization, Whales Solution"
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          'name': 'Enterprise SEO Services',
+          'provider': {
+            '@type': 'Organization',
+            'name': 'Whales Solution',
+            'url': 'https://whalessolution.com'
+          },
+          'serviceType': 'Technical SEO, Backlink Strategy, SEO Audits',
+          'description': 'Advanced technical SEO, code optimization, page speed improvements, and content mapping to dominate Google results and capture high-intent organic leads.'
+        }}
+      />
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}

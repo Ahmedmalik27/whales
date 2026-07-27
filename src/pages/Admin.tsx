@@ -7,6 +7,7 @@ import { auth, loginWithGoogle, loginWithEmail, logout } from '../lib/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { Send, Loader2, CheckCircle, AlertCircle, LogIn, LogOut, Search, Type, Rocket, Trash2, CheckSquare, Square, Upload, Briefcase, LayoutGrid, Key, Mail, Database, Globe, HardDrive, Cloud } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import SEO from '../components/SEO';
 
 export default function Admin() {
   const [user, setUser] = useState<User | null>(null);
@@ -368,6 +369,11 @@ export default function Admin() {
   if (!user) {
     return (
       <div className="pt-32 pb-24 px-6 md:px-[8%] min-h-screen flex flex-col items-center justify-center text-center">
+        <SEO 
+          title="Secure Network Login | Admin Console"
+          description="Access the secure Whales Solution admin console to transmit node intelligence, configure technical case studies, and sync live marketing databases."
+          keywords="admin console, network login, database synchronization, Whales Solution"
+        />
         <div className="hero-spotlight" />
         <div className="max-w-md w-full p-6 md:p-10 bg-bg-surface border border-white/10 rounded-[32px] md:rounded-[40px] shadow-2xl relative z-10">
           <div className="w-20 h-20 bg-neon-blue/10 rounded-full flex items-center justify-center mx-auto mb-8 animate-pulse">
@@ -434,6 +440,11 @@ export default function Admin() {
   if (!isAdmin) {
     return (
       <div className="pt-32 pb-24 px-6 md:px-[8%] min-h-screen flex flex-col items-center justify-center text-center">
+        <SEO 
+          title="Unauthorized Action | Admin Console"
+          description="Unauthorized node access detected on the Whales Solution administration network dashboard. Re-authenticate to obtain verified clearance."
+          keywords="admin, unauthorized, security, Whales Solution"
+        />
         <div className="max-w-md w-full p-6 md:p-10 bg-bg-surface border border-red-500/20 rounded-[32px] md:rounded-[40px] shadow-2xl">
           <AlertCircle className="text-red-500 mx-auto mb-6" size={48} />
           <h1 className="text-3xl font-bold mb-4">Unauthorized Access</h1>
@@ -446,6 +457,11 @@ export default function Admin() {
 
   return (
     <div className="pt-24 pb-24 px-6 md:px-[8%]">
+      <SEO 
+        title="Command Dashboard | Admin Network Console"
+        description="Whales Solution admin administrative dashboard for real-time node publishing, custom technology project updates, and metadata orchestration."
+        keywords="admin dashboard, content administration, Whales Solution"
+      />
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12">
         <div>
           <span className="text-neon-blue uppercase tracking-widest text-xs font-space-grotesk mb-2 block">Authorized Session: {user.displayName}</span>

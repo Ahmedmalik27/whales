@@ -1,10 +1,28 @@
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { Code, Server, Smartphone, Layout as LayoutIcon, Cpu, Database } from 'lucide-react';
+import SEO from '../../components/SEO';
 
 const WebDevelopmentPage = () => {
   return (
     <div className="pt-24 pb-20 px-6 md:px-[8%] min-h-screen bg-bg-base text-white">
+      <SEO 
+        title="Custom Web & Software Development Services"
+        description="We engineer high-performance, secure, and scalable web applications, custom software products, and robust API integrations built for enterprise-level load."
+        keywords="custom web development, software engineering, enterprise application development, API integration, SaaS development, Whales Solution"
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          'name': 'Custom Software & Web Development',
+          'provider': {
+            '@type': 'Organization',
+            'name': 'Whales Solution',
+            'url': 'https://whalessolution.com'
+          },
+          'serviceType': 'Full-Stack Software Engineering, Cloud Architectures, Web Applications',
+          'description': 'End-to-end bespoke web, mobile, and software development. Robust API integrations, secure and fast architectures designed to support high volume corporate traffic.'
+        }}
+      />
         <motion.div 
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}

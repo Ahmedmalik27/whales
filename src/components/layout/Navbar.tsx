@@ -1,31 +1,15 @@
 import { Link } from 'react-router-dom';
 import { useState, useEffect } from 'react';
-import { auth } from '../../lib/firebase';
-import { onAuthStateChanged } from 'firebase/auth';
-import { isAdmin as checkAdminStatus } from '../../services/blogService';
-import { ChevronDown, Menu, X, Key } from 'lucide-react';
+import { ChevronDown, Menu, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 export default function Navbar() {
-  const [isAdmin, setIsAdmin] = useState(false);
   const [isCapabilitiesOpen, setIsCapabilitiesOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const toggleMobileMenu = () => {
     setIsMobileMenuOpen(prev => !prev);
   };
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        const status = await checkAdminStatus();
-        setIsAdmin(status);
-      } else {
-        setIsAdmin(false);
-      }
-    });
-    return () => unsubscribe();
-  }, []);
 
   // Lock body scroll when mobile menu is open
   useEffect(() => {
@@ -142,13 +126,6 @@ export default function Navbar() {
               <Link to="/blog" className="text-[14px] lg:text-[15px] font-medium text-text-muted hover:text-white transition-all py-1 block hover:scale-105 transform">Blog</Link>
             </li>
           </ul>
-          
-          {isAdmin && (
-            <Link to="/admin" className="ml-6 p-2 text-text-muted hover:text-cyan-400 transition-colors relative border border-white/5 rounded-full hover:border-cyan-400/20" title="Admin">
-              <Key className="w-3.5 h-3.5" />
-              <span className="absolute top-0 right-0 w-2 h-2 bg-cyan-400 rounded-full animate-pulse shadow-[0_0_8px_rgba(0,212,255,0.5)]"></span>
-            </Link>
-          )}
         </motion.div>
  
         {/* Right Side: Action Button */}
@@ -210,17 +187,6 @@ export default function Navbar() {
               </div>
 
               <div className="p-8 border-t border-white/5 bg-black/40 mt-auto">
-                {isAdmin && (
-                  <Link
-                    to="/admin"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="mb-4 flex items-center justify-center gap-3 w-full py-5 text-sm font-bold text-neon-blue uppercase border border-neon-blue/20 rounded-xl bg-neon-blue/5"
-                  >
-                    <Key className="w-5 h-5" />
-                    Admin Console
-                  </Link>
-                )}
-
                 <Link 
                   to="/#contact" 
                   onClick={() => setIsMobileMenuOpen(false)}

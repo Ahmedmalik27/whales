@@ -4,6 +4,7 @@ import { ExternalLink, Loader2, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getProjects, Project as ProjectType } from '../services/projectService';
 import { MOCK_PROJECTS } from '../constants';
+import SEO from '../components/SEO';
 
 export default function Projects() {
   const [projectsList, setProjectsList] = useState<ProjectType[]>([]);
@@ -56,6 +57,22 @@ export default function Projects() {
 
   return (
     <div className="pt-24 pb-24 px-6 md:px-[8%]">
+      <SEO 
+        title="Enterprise Case Studies & Digital Portfolio"
+        description="Explore our portfolio of elite digital products, high-scale software deployments, and revenue-multiplying SEO architectures built by Whales Solution."
+        keywords="software development portfolio, enterprise case studies, digital marketing success, technical SEO portfolio, UI/UX designs, Whales Solution"
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          'name': 'Whales Solution Case Studies & Portfolio',
+          'description': 'Bespoke web platforms, cloud networks, and strategic SEO campaigns engineered for industry-leading clients by Whales Solution.',
+          'publisher': {
+            '@type': 'Organization',
+            'name': 'Whales Solution',
+            'logo': 'https://whalessolution.com/logo.png'
+          }
+        }}
+      />
       <div className="max-w-4xl mb-16">
         <span className="text-neon-blue uppercase tracking-widest text-sm font-space-grotesk mb-4 block">Intelligence Archive</span>
         <h1 className="text-4xl md:text-7xl font-bold mb-8 leading-tight md:leading-[0.9] tracking-tighter">

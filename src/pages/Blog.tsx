@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { getBlogs, Blog as BlogType } from '../services/blogService';
 import { Calendar, ArrowRight, Loader2, Tag } from 'lucide-react';
 import { motion } from 'motion/react';
+import SEO from '../components/SEO';
 
 export default function Blog() {
   const [posts, setPosts] = useState<BlogType[]>([]);
@@ -28,6 +29,25 @@ export default function Blog() {
 
   return (
     <div className="pt-24 pb-24 px-6 md:px-[8%]">
+      <SEO 
+        title="SEO, Software Engineering & AI Strategy Blog"
+        description="Stay ahead of the curve with expert insights on advanced custom software development, technical SEO strategies, modern AI agents, and enterprise scaling."
+        keywords="software development insights, SEO strategy blog, artificial intelligence tutorials, tech industry trends, Whales Solution"
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'Blog',
+          'name': 'Whales Solution Tech & Marketing Blog',
+          'description': 'Strategic intelligence covering advanced web development, AI automation, Google Ads strategies, and search engine optimization.',
+          'publisher': {
+            '@type': 'Organization',
+            'name': 'Whales Solution',
+            'logo': {
+              '@type': 'ImageObject',
+              'url': 'https://whalessolution.com/logo.png'
+            }
+          }
+        }}
+      />
       <div className="max-w-4xl mb-16">
         <span className="text-neon-blue uppercase tracking-widest text-sm font-space-grotesk mb-4 block">Knowledge Base</span>
         <h1 className="text-4xl md:text-6xl font-bold mb-6">Insights & Engineering.</h1>
