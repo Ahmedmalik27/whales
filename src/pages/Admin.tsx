@@ -1,11 +1,16 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createBlog, batchCreateBlogs, batchDeleteBlogs, updateBlog, getBlogs, uploadBlogImage, Blog as BlogType, isAdmin as checkAdminStatus } from '../services/blogService';
 import { createProject, getProjects, updateProject, batchDeleteProjects, batchCreateProjects, uploadProjectImage, Project as ProjectType } from '../services/projectService';
+import { 
+  getJobs, createJob, updateJob, batchDeleteJobs, batchCreateJobs,
+  getJobApplications, updateApplicationStatus, batchDeleteApplications,
+  JobPosting, JobApplication, SAMPLE_JOBS 
+} from '../services/careerService';
 import { generateBlogSeed } from '../services/aiService';
 import { MOCK_PROJECTS } from '../constants';
 import { auth, loginWithGoogle, loginWithEmail, logout } from '../lib/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { Send, Loader2, CheckCircle, AlertCircle, LogIn, LogOut, Search, Type, Rocket, Trash2, CheckSquare, Square, Upload, Briefcase, LayoutGrid, Key, Mail, Database, Globe, HardDrive, Cloud } from 'lucide-react';
+import { Send, Loader2, CheckCircle, AlertCircle, LogIn, LogOut, Search, Type, Rocket, Trash2, CheckSquare, Square, Upload, Briefcase, LayoutGrid, Key, Mail, Database, Globe, HardDrive, Cloud, FileText, Eye, Download, Users, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import SEO from '../components/SEO';
 
@@ -13,7 +18,8 @@ export default function Admin() {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'blogs' | 'projects'>('blogs');
+  const [activeTab, setActiveTab] = useState<'blogs' | 'projects' | 'careers'>('blogs');
+  const [careerSubTab, setCareerSubTab] = useState<'jobs' | 'applications'>('jobs');
   const [loginMethod, setLoginMethod] = useState<'google' | 'email'>('email');
 
   // Login Form State
@@ -39,6 +45,18 @@ export default function Admin() {
   const [pImage, setPImage] = useState('');
   const [pTags, setPTags] = useState('');
 
+  // Job Posting Form State
+  const [jTitle, setJTitle] = useState('');
+  const [jDepartment, setJDepartment] = useState('');
+  const [jLocation, setJLocation] = useState('Remote');
+  const [jType, setJType] = useState('Full-time');
+  const [jExperience, setJExperience] = useState('Mid-level');
+  const [jSalary, setJSalary] = useState('');
+  const [jOverview, setJOverview] = useState('');
+  const [jResponsibilities, setJResponsibilities] = useState('');
+  const [jRequirements, setJRequirements] = useState('');
+  const [jStatus, setJStatus] = useState<'open' | 'closed'>('open');
+
   const [loading, setLoading] = useState(false);
   const [coverImageMode, setCoverImageMode] = useState<'url' | 'upload' | 'drive'>('url');
   const [pImageMode, setPImageMode] = useState<'url' | 'upload' | 'drive'>('url');
@@ -60,13 +78,20 @@ export default function Admin() {
     if (type === 'blog') setCoverImage(converted);
     else setPImage(converted);
   };
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [seedLoading, setSeedLoading] = useState(false);
   const [fetchingData, setFetchingData] = useState(false);
   const [blogs, setBlogs] = useState<BlogType[]>([]);
   const [projects, setProjects] = useState<ProjectType[]>([]);
+  
+  // Careers Data
+  const [jobs, setJobsList] = useState<JobPosting[]>([]);
+  const [applications, setApplicationsList] = useState<JobApplication[]>([]);
+  const [selectedApp, setSelectedApp] = useState<JobApplication | null>(null);
+
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
-  const [confirmDelete, setConfirmDelete] = useState<{ ids: string[], type: 'blogs' | 'projects' } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ ids: string[], type: 'blogs' | 'projects' | 'jobs' | 'applications' } | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
 
@@ -82,16 +107,19 @@ export default function Admin() {
       console.log(`[Admin] Synchronizing archives for node: ${activeTab.toUpperCase()}`);
       if (activeTab === 'blogs') {
         const data = await getBlogs(false);
-        console.log(`[Admin] Successfully retrieved ${data.length} blog nodes.`);
         setBlogs(data);
-      } else {
+      } else if (activeTab === 'projects') {
         const data = await getProjects();
-        console.log(`[Admin] Successfully retrieved ${data.length} portfolio assets.`);
         setProjects(data);
+      } else if (activeTab === 'careers') {
+        const jobsData = await getJobs(false);
+        const appsData = await getJobApplications();
+        setJobsList(jobsData);
+        setApplicationsList(appsData);
       }
     } catch (err: unknown) {
       console.error('Failed to fetch data', err);
-      setMessage({ type: 'error', text: 'Critical Error: Unable to synchronize with neural archives.' });
+      setMessage({ type: 'error', text: 'Critical Error: Unable to synchronize with database.' });
     } finally {
       setFetchingData(false);
       isFetchingRef.current = false;
@@ -307,6 +335,104 @@ export default function Admin() {
     }
   };
 
+  const handleSeedCareers = async () => {
+    if (!isAdmin || seedLoading) return;
+    setSeedLoading(true);
+    setMessage({ type: 'success', text: 'System: Deploying sample job postings...' });
+    try {
+      await batchCreateJobs(SAMPLE_JOBS);
+      setMessage({ type: 'success', text: `${SAMPLE_JOBS.length} sample positions successfully created.` });
+      await loadData();
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Job seeding failure.';
+      setMessage({ type: 'error', text: errorMessage });
+    } finally {
+      setSeedLoading(false);
+    }
+  };
+
+  const handleJobSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdmin) return;
+    setLoading(true);
+    setMessage(null);
+
+    const responsibilitiesArray = jResponsibilities.split('\n').map(r => r.trim()).filter(Boolean);
+    const requirementsArray = jRequirements.split('\n').map(r => r.trim()).filter(Boolean);
+
+    const jobData = {
+      title: jTitle,
+      department: jDepartment,
+      location: jLocation,
+      type: jType,
+      experience: jExperience,
+      salary: jSalary,
+      overview: jOverview,
+      responsibilities: responsibilitiesArray,
+      requirements: requirementsArray,
+      status: jStatus
+    };
+
+    try {
+      if (editingId) {
+        await updateJob(editingId, jobData);
+        setMessage({ type: 'success', text: 'Job posting successfully updated.' });
+      } else {
+        await createJob(jobData);
+        setMessage({ type: 'success', text: 'Job posting successfully published.' });
+      }
+
+      // Reset job form
+      setEditingId(null);
+      setJTitle('');
+      setJDepartment('');
+      setJLocation('Remote');
+      setJType('Full-time');
+      setJExperience('Mid-level');
+      setJSalary('');
+      setJOverview('');
+      setJResponsibilities('');
+      setJRequirements('');
+      setJStatus('open');
+
+      await loadData();
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Failed to save job posting.';
+      setMessage({ type: 'error', text: errorMsg });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEditJob = (job: JobPosting) => {
+    if (!job.id) return;
+    setEditingId(job.id);
+    setJTitle(job.title);
+    setJDepartment(job.department);
+    setJLocation(job.location);
+    setJType(job.type);
+    setJExperience(job.experience);
+    setJSalary(job.salary || '');
+    setJOverview(job.overview);
+    setJResponsibilities(job.responsibilities ? job.responsibilities.join('\n') : '');
+    setJRequirements(job.requirements ? job.requirements.join('\n') : '');
+    setJStatus(job.status);
+    window.scrollTo({ top: 300, behavior: 'smooth' });
+  };
+
+  const handleUpdateAppStatus = async (appId: string, newStatus: JobApplication['status']) => {
+    try {
+      await updateApplicationStatus(appId, newStatus);
+      if (selectedApp && selectedApp.id === appId) {
+        setSelectedApp({ ...selectedApp, status: newStatus });
+      }
+      setMessage({ type: 'success', text: `Application status updated to ${newStatus.toUpperCase()}` });
+      await loadData();
+    } catch {
+      setMessage({ type: 'error', text: 'Failed to update application status.' });
+    }
+  };
+
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'blog' | 'project') => {
     const file = e.target.files?.[0];
     if (!file || !isAdmin) return;
@@ -325,18 +451,23 @@ export default function Admin() {
   };
 
   const toggleSelectAll = () => {
-    const items = activeTab === 'blogs' ? blogs : projects;
+    let items: Array<{ id?: string }> = [];
+    if (activeTab === 'blogs') items = blogs;
+    else if (activeTab === 'projects') items = projects;
+    else if (activeTab === 'careers') items = careerSubTab === 'jobs' ? jobs : applications;
+
     if (selectedItems.length === items.length) {
       setSelectedItems([]);
     } else {
-      setSelectedItems(items.map(item => item.id as string));
+      setSelectedItems(items.map(item => item.id as string).filter(Boolean));
     }
   };
 
-  const handleDeleteRequest = (targetIds?: string[]) => {
+  const handleDeleteRequest = (targetIds?: string[], overrideType?: 'blogs' | 'projects' | 'jobs' | 'applications') => {
     const idsToDelete = targetIds || [...selectedItems];
     if (idsToDelete.length === 0) return;
-    setConfirmDelete({ ids: idsToDelete, type: activeTab });
+    const targetType = overrideType || (activeTab === 'careers' ? careerSubTab : activeTab);
+    setConfirmDelete({ ids: idsToDelete, type: targetType });
   };
 
   const executeDelete = async () => {
@@ -345,12 +476,18 @@ export default function Admin() {
     const { ids, type } = confirmDelete;
     try {
       if (type === 'blogs') await batchDeleteBlogs(ids);
-      else await batchDeleteProjects(ids);
-      setMessage({ type: 'success', text: `${ids.length} assets successfully liquidated.` });
+      else if (type === 'projects') await batchDeleteProjects(ids);
+      else if (type === 'jobs') await batchDeleteJobs(ids);
+      else if (type === 'applications') await batchDeleteApplications(ids);
+
+      setMessage({ type: 'success', text: `${ids.length} records successfully deleted.` });
       setSelectedItems([]);
+      if (selectedApp && ids.includes(selectedApp.id || '')) {
+        setSelectedApp(null);
+      }
       await loadData();
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Liquidiation failure.';
+      const errorMessage = err instanceof Error ? err.message : 'Deletion failure.';
       setMessage({ type: 'error', text: errorMessage });
     } finally {
       setDeleteLoading(false);
@@ -468,18 +605,24 @@ export default function Admin() {
           <h1 className="text-4xl md:text-5xl font-bold">Network Console</h1>
         </div>
         <div className="flex gap-2 p-1 bg-white/5 border border-white/10 rounded-2xl">
-                  <button 
-                    onClick={() => { setActiveTab('blogs'); setSelectedItems([]); setEditingId(null); }}
-                    className={`px-6 py-3 rounded-xl text-xs font-bold uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === 'blogs' ? 'bg-white text-bg-base' : 'text-text-muted hover:text-white'}`}
-                  >
-                    <Type size={14} /> Blog Nodes
-                  </button>
-                  <button 
-                    onClick={() => { setActiveTab('projects'); setSelectedItems([]); setEditingId(null); }}
-                    className={`px-6 py-3 rounded-xl text-xs font-bold uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === 'projects' ? 'bg-white text-bg-base' : 'text-text-muted hover:text-white'}`}
-                  >
-                    <Briefcase size={14} /> Portfolio Assets
-                  </button>
+          <button 
+            onClick={() => { setActiveTab('blogs'); setSelectedItems([]); setEditingId(null); }}
+            className={`px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === 'blogs' ? 'bg-white text-bg-base' : 'text-text-muted hover:text-white'}`}
+          >
+            <Type size={14} /> Blog Nodes
+          </button>
+          <button 
+            onClick={() => { setActiveTab('projects'); setSelectedItems([]); setEditingId(null); }}
+            className={`px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === 'projects' ? 'bg-white text-bg-base' : 'text-text-muted hover:text-white'}`}
+          >
+            <Briefcase size={14} /> Portfolio Assets
+          </button>
+          <button 
+            onClick={() => { setActiveTab('careers'); setSelectedItems([]); setEditingId(null); }}
+            className={`px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-widest transition-all flex items-center gap-2 ${activeTab === 'careers' ? 'bg-white text-bg-base' : 'text-text-muted hover:text-white'}`}
+          >
+            <Users size={14} /> Careers ({applications.length})
+          </button>
         </div>
         <button onClick={handleLogout} className="flex items-center gap-2 px-6 py-3 bg-white/5 border border-white/10 rounded-xl text-xs font-bold uppercase tracking-widest text-text-muted hover:text-white transition-all">
           <LogOut size={14} /> End Session
@@ -695,6 +838,458 @@ export default function Admin() {
           </div>
         </form>
       )}
+
+      {/* CAREERS SECTION */}
+      {activeTab === 'careers' && (
+        <div className="space-y-12">
+          {/* Subtabs for Careers */}
+          <div className="flex border-b border-white/10 gap-8">
+            <button
+              onClick={() => setCareerSubTab('jobs')}
+              className={`pb-4 text-sm font-bold uppercase tracking-widest border-b-2 transition-all flex items-center gap-2 ${
+                careerSubTab === 'jobs' ? 'border-neon-blue text-neon-blue' : 'border-transparent text-text-muted hover:text-white'
+              }`}
+            >
+              <Briefcase size={16} /> Job Postings ({jobs.length})
+            </button>
+            <button
+              onClick={() => setCareerSubTab('applications')}
+              className={`pb-4 text-sm font-bold uppercase tracking-widest border-b-2 transition-all flex items-center gap-2 ${
+                careerSubTab === 'applications' ? 'border-neon-blue text-neon-blue' : 'border-transparent text-text-muted hover:text-white'
+              }`}
+            >
+              <FileText size={16} /> Job Applications ({applications.length})
+            </button>
+          </div>
+
+          {/* SUBTAB 1: JOB POSTINGS FORM & LIST */}
+          {careerSubTab === 'jobs' && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+              {/* Job Posting Form */}
+              <form onSubmit={handleJobSubmit} className="lg:col-span-2 space-y-6 bg-bg-surface p-8 rounded-[32px] border border-white/10 shadow-2xl">
+                <div className="flex justify-between items-center mb-2">
+                  <h3 className="text-xl font-bold font-space-grotesk">{editingId ? 'Edit Job Posting' : 'Post New Opportunity'}</h3>
+                  {editingId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(null);
+                        setJTitle('');
+                        setJDepartment('');
+                        setJLocation('Remote');
+                        setJType('Full-time');
+                        setJExperience('Mid-level');
+                        setJSalary('');
+                        setJOverview('');
+                        setJResponsibilities('');
+                        setJRequirements('');
+                        setJStatus('open');
+                      }}
+                      className="text-xs text-text-muted hover:text-white underline"
+                    >
+                      Clear / New Job
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-2">Job Title *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Senior Frontend Engineer"
+                      value={jTitle}
+                      onChange={(e) => setJTitle(e.target.value)}
+                      className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm outline-none focus:border-neon-blue/50"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-2">Department *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Engineering, Design, AI"
+                      value={jDepartment}
+                      onChange={(e) => setJDepartment(e.target.value)}
+                      className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm outline-none focus:border-neon-blue/50"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-2">Location</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Remote, Hybrid, On-site"
+                      value={jLocation}
+                      onChange={(e) => setJLocation(e.target.value)}
+                      className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm outline-none focus:border-neon-blue/50"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-2">Type</label>
+                    <select
+                      value={jType}
+                      onChange={(e) => setJType(e.target.value)}
+                      className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm outline-none focus:border-neon-blue/50"
+                    >
+                      <option value="Full-time">Full-time</option>
+                      <option value="Part-time">Part-time</option>
+                      <option value="Contract">Contract</option>
+                      <option value="Internship">Internship</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-2">Experience Level</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Senior (4+ yrs)"
+                      value={jExperience}
+                      onChange={(e) => setJExperience(e.target.value)}
+                      className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm outline-none focus:border-neon-blue/50"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-2">Salary Range (Optional)</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. $80,000 - $110,000 / yr"
+                      value={jSalary}
+                      onChange={(e) => setJSalary(e.target.value)}
+                      className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm outline-none focus:border-neon-blue/50"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-2">Status</label>
+                    <select
+                      value={jStatus}
+                      onChange={(e) => setJStatus(e.target.value as 'open' | 'closed')}
+                      className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm outline-none focus:border-neon-blue/50 font-bold uppercase"
+                    >
+                      <option value="open">Open (Publicly Accepting Applications)</option>
+                      <option value="closed">Closed (Archived)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-2">Role Overview *</label>
+                  <textarea
+                    rows={3}
+                    required
+                    placeholder="Brief description of the position and team mission..."
+                    value={jOverview}
+                    onChange={(e) => setJOverview(e.target.value)}
+                    className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm outline-none focus:border-neon-blue/50 resize-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-2">Responsibilities (1 per line)</label>
+                    <textarea
+                      rows={4}
+                      placeholder="Architect React features&#10;Design REST APIs&#10;Lead sprint planning"
+                      value={jResponsibilities}
+                      onChange={(e) => setJResponsibilities(e.target.value)}
+                      className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm outline-none focus:border-neon-blue/50 resize-none font-mono text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-2">Requirements (1 per line)</label>
+                    <textarea
+                      rows={4}
+                      placeholder="3+ years TypeScript experience&#10;Strong understanding of CSS/Tailwind&#10;B.S. in Computer Science"
+                      value={jRequirements}
+                      onChange={(e) => setJRequirements(e.target.value)}
+                      className="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm outline-none focus:border-neon-blue/50 resize-none font-mono text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-4 flex gap-4">
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex-1 py-4 bg-neon-blue text-bg-base font-bold uppercase tracking-widest rounded-2xl hover:bg-white transition-all shadow-xl shadow-neon-blue/20 flex items-center justify-center gap-2"
+                  >
+                    {loading ? <Loader2 className="animate-spin" size={18} /> : <><Briefcase size={18} /> {editingId ? 'Update Job Posting' : 'Publish Job Posting'}</>}
+                  </button>
+                </div>
+              </form>
+
+              {/* Sidebar with Seed & Job List Summary */}
+              <div className="space-y-6">
+                <div className="bg-bg-surface p-6 rounded-[32px] border border-white/10">
+                  <h4 className="text-sm font-bold uppercase tracking-widest text-white mb-4">Quick Actions</h4>
+                  <button
+                    type="button"
+                    onClick={handleSeedCareers}
+                    disabled={seedLoading}
+                    className="w-full py-3 px-4 bg-neon-blue/10 border border-neon-blue/30 text-neon-blue rounded-2xl text-xs font-bold uppercase tracking-widest hover:bg-neon-blue hover:text-bg-base transition-all flex items-center justify-center gap-2"
+                  >
+                    {seedLoading ? <Loader2 className="animate-spin" size={14} /> : <><Database size={14} /> Seed Default Job Openings</>}
+                  </button>
+                </div>
+
+                {/* Existing Jobs List */}
+                <div className="bg-bg-surface p-6 rounded-[32px] border border-white/10 space-y-4">
+                  <h4 className="text-sm font-bold uppercase tracking-widest text-white">Active Positions ({jobs.length})</h4>
+                  {jobs.length === 0 ? (
+                    <p className="text-xs text-text-muted italic">No job postings available. Use form to create or click Seed.</p>
+                  ) : (
+                    <div className="space-y-3 max-h-[500px] overflow-y-auto pr-2">
+                      {jobs.map((job) => {
+                        const appCount = applications.filter(a => a.jobId === job.id).length;
+                        return (
+                          <div
+                            key={job.id}
+                            className={`p-4 rounded-2xl border transition-all ${
+                              editingId === job.id ? 'bg-neon-blue/10 border-neon-blue' : 'bg-black/30 border-white/5 hover:border-white/10'
+                            }`}
+                          >
+                            <div className="flex justify-between items-start gap-2 mb-2">
+                              <div>
+                                <h5 className="font-bold text-sm text-white line-clamp-1">{job.title}</h5>
+                                <p className="text-[10px] text-text-muted">{job.department} • {job.location}</p>
+                              </div>
+                              <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${
+                                job.status === 'open' ? 'bg-green-500/10 text-green-400' : 'bg-white/10 text-text-muted'
+                              }`}>
+                                {job.status}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-between text-[10px] text-text-muted pt-2 border-t border-white/5">
+                              <span>{appCount} Application{appCount === 1 ? '' : 's'}</span>
+                              <div className="flex gap-2">
+                                <button
+                                  onClick={() => handleEditJob(job)}
+                                  className="text-neon-blue hover:underline font-bold uppercase"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  onClick={() => job.id && handleDeleteRequest([job.id], 'jobs')}
+                                  className="text-red-400 hover:underline font-bold uppercase"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SUBTAB 2: RECEIVED JOB APPLICATIONS & PDF CV PREVIEW */}
+          {careerSubTab === 'applications' && (
+            <div className="space-y-8">
+              {applications.length === 0 ? (
+                <div className="py-24 text-center bg-bg-surface rounded-[32px] border border-white/5 border-dashed">
+                  <FileText size={48} className="text-text-muted/30 mx-auto mb-4" />
+                  <h3 className="text-xl font-bold mb-2">No Applications Received Yet</h3>
+                  <p className="text-text-muted text-sm max-w-md mx-auto">
+                    When public candidates apply on the Careers page with their PDF CVs, their submissions will be archived here.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {applications.map((app) => (
+                    <motion.div
+                      key={app.id}
+                      layout
+                      onClick={() => setSelectedApp(app)}
+                      className="bg-bg-surface p-6 rounded-[32px] border border-white/10 hover:border-neon-blue/40 transition-all cursor-pointer shadow-xl relative group"
+                    >
+                      <div className="flex justify-between items-start gap-2 mb-3">
+                        <span className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider ${
+                          app.status === 'new' ? 'bg-neon-blue/20 text-neon-blue border border-neon-blue/30' :
+                          app.status === 'shortlisted' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
+                          app.status === 'reviewed' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
+                          'bg-red-500/20 text-red-400 border border-red-500/30'
+                        }`}>
+                          {app.status}
+                        </span>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (app.id) handleDeleteRequest([app.id], 'applications');
+                          }}
+                          className="p-1.5 text-text-muted hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+
+                      <h4 className="text-lg font-bold text-white mb-1">{app.fullName}</h4>
+                      <p className="text-neon-blue text-xs font-bold mb-4 font-space-grotesk">{app.jobTitle}</p>
+
+                      <div className="space-y-1.5 text-xs text-text-muted font-mono mb-6">
+                        <p className="flex items-center gap-1.5"><Mail size={12} /> {app.email}</p>
+                        <p className="flex items-center gap-1.5"><Phone size={12} /> {app.phone}</p>
+                      </div>
+
+                      <div className="pt-4 border-t border-white/5 flex items-center justify-between">
+                        <span className="text-[10px] text-text-muted flex items-center gap-1">
+                          <FileText size={12} className="text-neon-blue" /> PDF CV Attached
+                        </span>
+                        <span className="text-[10px] font-bold text-neon-blue uppercase tracking-widest group-hover:underline flex items-center gap-1">
+                          Review Application <Eye size={12} />
+                        </span>
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* APPLICATION DETAIL & PDF CV VIEWER MODAL */}
+      <AnimatePresence>
+        {selectedApp && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 bg-bg-base/80 backdrop-blur-md overflow-y-auto"
+            onClick={() => setSelectedApp(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-bg-surface border border-white/10 rounded-[32px] max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl relative p-6 md:p-10 my-auto"
+            >
+              <button
+                onClick={() => setSelectedApp(null)}
+                className="absolute top-6 right-6 p-2 bg-white/5 border border-white/10 rounded-full text-text-muted hover:text-white transition-all"
+              >
+                <X size={18} />
+              </button>
+
+              <div className="pr-12 mb-6">
+                <div className="flex items-center gap-3 mb-2">
+                  <span className="text-xs font-bold uppercase tracking-widest text-neon-blue">Applicant File</span>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                    selectedApp.status === 'new' ? 'bg-neon-blue/20 text-neon-blue' :
+                    selectedApp.status === 'shortlisted' ? 'bg-green-500/20 text-green-400' :
+                    selectedApp.status === 'reviewed' ? 'bg-yellow-500/20 text-yellow-400' : 'bg-red-500/20 text-red-400'
+                  }`}>
+                    {selectedApp.status}
+                  </span>
+                </div>
+                <h2 className="text-3xl font-bold font-space-grotesk">{selectedApp.fullName}</h2>
+                <p className="text-text-muted text-sm mt-1">Applied for: <span className="text-white font-bold">{selectedApp.jobTitle}</span></p>
+              </div>
+
+              {/* Status Action Buttons */}
+              <div className="flex flex-wrap gap-2 p-3 bg-black/40 border border-white/10 rounded-2xl mb-8">
+                <span className="text-xs text-text-muted font-bold uppercase tracking-wider self-center mr-2">Set Status:</span>
+                {(['new', 'reviewed', 'shortlisted', 'rejected'] as const).map((st) => (
+                  <button
+                    key={st}
+                    onClick={() => selectedApp.id && handleUpdateAppStatus(selectedApp.id, st)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all ${
+                      selectedApp.status === st 
+                        ? 'bg-neon-blue text-bg-base' 
+                        : 'bg-white/5 text-text-muted hover:text-white'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+
+              {/* Candidate Info Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 bg-black/30 p-5 rounded-2xl border border-white/5 text-xs">
+                <div>
+                  <span className="text-text-muted font-bold block mb-1">Email:</span>
+                  <a href={`mailto:${selectedApp.email}`} className="text-neon-blue hover:underline">{selectedApp.email}</a>
+                </div>
+                <div>
+                  <span className="text-text-muted font-bold block mb-1">Phone:</span>
+                  <a href={`tel:${selectedApp.phone}`} className="text-white">{selectedApp.phone}</a>
+                </div>
+                <div>
+                  <span className="text-text-muted font-bold block mb-1">Portfolio/LinkedIn:</span>
+                  {selectedApp.portfolioUrl ? (
+                    <a href={selectedApp.portfolioUrl} target="_blank" rel="noreferrer" className="text-neon-blue hover:underline line-clamp-1">
+                      {selectedApp.portfolioUrl}
+                    </a>
+                  ) : (
+                    <span className="text-text-muted italic">N/A</span>
+                  )}
+                </div>
+              </div>
+
+              {selectedApp.coverLetter && (
+                <div className="mb-8 bg-black/30 p-5 rounded-2xl border border-white/5">
+                  <h4 className="text-xs font-bold uppercase tracking-widest text-text-muted mb-2">Cover Note / Pitch</h4>
+                  <p className="text-sm text-text-muted leading-relaxed whitespace-pre-wrap">{selectedApp.coverLetter}</p>
+                </div>
+              )}
+
+              {/* PDF CV PREVIEW & DOWNLOAD */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-bold uppercase tracking-widest text-white flex items-center gap-2">
+                    <FileText size={16} className="text-neon-blue" /> Attached Resume / CV ({selectedApp.resumeFileName})
+                  </h4>
+
+                  <a
+                    href={selectedApp.resumeDataUrl}
+                    download={selectedApp.resumeFileName || 'Resume.pdf'}
+                    className="px-4 py-2 bg-neon-blue text-bg-base font-bold text-xs uppercase tracking-widest rounded-xl hover:bg-white transition-all flex items-center gap-2 shadow-lg shadow-neon-blue/20"
+                  >
+                    <Download size={14} /> Download PDF
+                  </a>
+                </div>
+
+                {/* Inline PDF Preview */}
+                <div className="bg-black/60 rounded-2xl overflow-hidden border border-white/10 p-2">
+                  <iframe
+                    src={selectedApp.resumeDataUrl}
+                    title="Candidate PDF Resume"
+                    className="w-full h-[450px] rounded-xl border-none"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-8 pt-6 border-t border-white/5 flex justify-between items-center">
+                <button
+                  onClick={() => {
+                    if (selectedApp.id) handleDeleteRequest([selectedApp.id], 'applications');
+                  }}
+                  className="px-4 py-2 bg-red-500/10 text-red-400 border border-red-500/20 text-xs font-bold uppercase rounded-xl hover:bg-red-500/20 transition-all flex items-center gap-1.5"
+                >
+                  <Trash2 size={14} /> Delete Application
+                </button>
+
+                <button
+                  onClick={() => setSelectedApp(null)}
+                  className="px-6 py-2.5 bg-white/10 text-white font-bold text-xs uppercase tracking-widest rounded-xl hover:bg-white/20 transition-all"
+                >
+                  Close Modal
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="mt-20">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8">

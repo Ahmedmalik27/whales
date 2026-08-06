@@ -5,6 +5,7 @@ import Home from './pages/Home';
 import Blog from './pages/Blog';
 import BlogPost from './pages/BlogPost';
 import Projects from './pages/Projects';
+import Careers from './pages/Careers';
 import Admin from './pages/Admin';
 import SEO from './pages/services/SEO';
 import DigitalMarketing from './pages/services/DigitalMarketing';
@@ -90,6 +91,7 @@ export default function App() {
         <Route path="/blog" element={<Blog />} />
         <Route path="/blog/:slug" element={<BlogPost />} />
         <Route path="/projects" element={<Projects />} />
+        <Route path="/careers" element={<Careers />} />
         <Route path="/admin" element={<Admin />} />
         
         {/* Service Pages */}

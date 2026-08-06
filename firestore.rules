@@ -29,6 +29,25 @@ service cloud.firestore {
              data.tags is list;
     }
 
+    function isValidJob(data) {
+      return data.title is string && data.title.size() <= 200 &&
+             data.department is string && data.department.size() <= 200 &&
+             data.location is string && data.location.size() <= 100 &&
+             data.type is string && data.type.size() <= 100 &&
+             data.overview is string && data.overview.size() <= 10000 &&
+             data.status in ['open', 'closed'];
+    }
+
+    function isValidApplication(data) {
+      return data.jobId is string && data.jobId.size() <= 100 &&
+             data.jobTitle is string && data.jobTitle.size() <= 200 &&
+             data.fullName is string && data.fullName.size() <= 150 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.phone is string && data.phone.size() <= 50 &&
+             data.resumeDataUrl is string && data.resumeDataUrl.size() <= 7000000 &&
+             data.resumeFileName is string && data.resumeFileName.size() <= 250;
+    }
+
     // Default deny
     match /{document=**} {
       allow read, write: if false;
@@ -39,6 +58,19 @@ service cloud.firestore {
       allow read: if true; // Projects are public portfolio pieces
       allow write: if isAdmin() && isValidProject(request.resource.data);
       allow delete: if isAdmin();
+    }
+
+    // Jobs collection
+    match /jobs/{jobId} {
+      allow read: if true; // Public can view job postings
+      allow write: if isAdmin() && isValidJob(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Job Applications collection
+    match /job_applications/{applicationId} {
+      allow create: if isValidApplication(request.resource.data);
+      allow read, update, delete: if isAdmin();
     }
 
     // Blogs collection

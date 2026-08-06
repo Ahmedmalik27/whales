@@ -36,6 +36,7 @@ export default function Navbar() {
     { name: 'Home', path: '/' },
     { name: 'Projects', path: '/projects' },
     { name: 'Blog', path: '/blog' },
+    { name: 'Careers', path: '/careers' },
   ];
 
   return (
@@ -124,6 +125,9 @@ export default function Navbar() {
             </li>
             <li>
               <Link to="/blog" className="text-[14px] lg:text-[15px] font-medium text-text-muted hover:text-white transition-all py-1 block hover:scale-105 transform">Blog</Link>
+            </li>
+            <li>
+              <Link to="/careers" className="text-[14px] lg:text-[15px] font-medium text-text-muted hover:text-white transition-all py-1 block hover:scale-105 transform">Careers</Link>
             </li>
           </ul>
         </motion.div>

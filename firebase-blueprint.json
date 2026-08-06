@@ -46,6 +46,46 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "client", "category", "description", "image"]
+    },
+    "Job": {
+      "title": "Job Posting",
+      "description": "A open career position.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Job title." },
+        "department": { "type": "string", "description": "Department or domain." },
+        "location": { "type": "string", "description": "Location (e.g., Remote, On-site)." },
+        "type": { "type": "string", "description": "Employment type (Full-time, Part-time, Contract)." },
+        "experience": { "type": "string", "description": "Experience level requirement." },
+        "salary": { "type": "string", "description": "Salary range or details." },
+        "overview": { "type": "string", "description": "Role overview." },
+        "responsibilities": { "type": "array", "description": "Key responsibilities." },
+        "requirements": { "type": "array", "description": "Key requirements." },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "department", "location", "type", "overview", "status"]
+    },
+    "JobApplication": {
+      "title": "Job Application",
+      "description": "Applicant submission with details and CV PDF.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string" },
+        "jobTitle": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "portfolioUrl": { "type": "string" },
+        "coverLetter": { "type": "string" },
+        "resumeDataUrl": { "type": "string" },
+        "resumeFileName": { "type": "string" },
+        "resumeFileSize": { "type": "number" },
+        "status": { "type": "string", "enum": ["new", "reviewed", "shortlisted", "rejected"] },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "jobTitle", "fullName", "email", "phone", "resumeDataUrl", "resumeFileName"]
     }
   },
   "firestore": {
@@ -60,6 +100,14 @@
     "admins": {
       "schema": "Admin",
       "description": "Collection of authorized admin users."
+    },
+    "jobs": {
+      "schema": "Job",
+      "description": "Collection of open career postings."
+    },
+    "job_applications": {
+      "schema": "JobApplication",
+      "description": "Collection of job applicant submissions with CV PDF."
     }
   }
 }
