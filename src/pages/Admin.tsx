@@ -3,14 +3,19 @@ import { createBlog, batchCreateBlogs, batchDeleteBlogs, updateBlog, getBlogs, u
 import { createProject, getProjects, updateProject, batchDeleteProjects, batchCreateProjects, uploadProjectImage, Project as ProjectType } from '../services/projectService';
 import { 
   getJobs, createJob, updateJob, batchDeleteJobs, batchCreateJobs,
-  getJobApplications, updateApplicationStatus, batchDeleteApplications,
+  getJobApplications, updateApplicationStatus, batchDeleteApplications, scanApplicationATS,
   JobPosting, JobApplication, SAMPLE_JOBS 
 } from '../services/careerService';
-import { generateBlogSeed } from '../services/aiService';
+import { generateBlogSeed, generateJobFromTitle } from '../services/aiService';
 import { MOCK_PROJECTS } from '../constants';
 import { auth, loginWithGoogle, loginWithEmail, logout } from '../lib/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { Send, Loader2, CheckCircle, AlertCircle, LogIn, LogOut, Search, Type, Rocket, Trash2, CheckSquare, Square, Upload, Briefcase, LayoutGrid, Key, Mail, Database, Globe, HardDrive, Cloud, FileText, Eye, Download, Users, X } from 'lucide-react';
+import { 
+  Send, Loader2, CheckCircle, AlertCircle, LogIn, LogOut, Search, Type, 
+  Rocket, Trash2, CheckSquare, Square, Upload, Briefcase, LayoutGrid, Key, 
+  Mail, Database, Globe, HardDrive, Cloud, FileText, Eye, Download, Users, 
+  X, Sparkles, Filter, ArrowUpDown, RefreshCw, Star 
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import SEO from '../components/SEO';
 
@@ -85,10 +90,69 @@ export default function Admin() {
   const [blogs, setBlogs] = useState<BlogType[]>([]);
   const [projects, setProjects] = useState<ProjectType[]>([]);
   
-  // Careers Data
+  // Careers Data & ATS State
   const [jobs, setJobsList] = useState<JobPosting[]>([]);
   const [applications, setApplicationsList] = useState<JobApplication[]>([]);
   const [selectedApp, setSelectedApp] = useState<JobApplication | null>(null);
+  const [atsFilterJob, setAtsFilterJob] = useState<string>('all');
+  const [atsSortBy, setAtsSortBy] = useState<'atsScore' | 'date' | 'status'>('atsScore');
+  const [atsScanLoading, setAtsScanLoading] = useState(false);
+  const [scanningAppId, setScanningAppId] = useState<string | null>(null);
+  const [aiSeedTitle, setAiSeedTitle] = useState('');
+  const [aiSeedLoading, setAiSeedLoading] = useState(false);
+
+  const handleScanSingleATS = async (app: JobApplication) => {
+    if (!app.id) return;
+    setScanningAppId(app.id);
+    try {
+      const matchingJob = jobs.find(j => j.id === app.jobId);
+      const res = await scanApplicationATS(app, matchingJob);
+      
+      const updatedApps = await getJobApplications();
+      setApplicationsList(updatedApps);
+      
+      if (selectedApp && selectedApp.id === app.id) {
+        setSelectedApp({
+          ...selectedApp,
+          atsScore: res.atsScore,
+          matchRating: res.matchRating,
+          atsAnalysis: res.atsAnalysis
+        });
+      }
+      setMessage({ type: 'success', text: `ATS evaluation completed for ${app.fullName}: Score ${res.atsScore}% (${res.matchRating})` });
+    } catch (err) {
+      console.error('Single ATS scan error:', err);
+      setMessage({ type: 'error', text: 'ATS scan failed. Please verify AI API configuration.' });
+    } finally {
+      setScanningAppId(null);
+    }
+  };
+
+  const handleBatchScanATS = async () => {
+    if (applications.length === 0) return;
+    setAtsScanLoading(true);
+    setMessage(null);
+    let scannedCount = 0;
+
+    try {
+      for (const app of applications) {
+        if (!app.id) continue;
+        setScanningAppId(app.id);
+        const matchingJob = jobs.find(j => j.id === app.jobId);
+        await scanApplicationATS(app, matchingJob);
+        scannedCount++;
+      }
+      const updatedApps = await getJobApplications();
+      setApplicationsList(updatedApps);
+      setMessage({ type: 'success', text: `Successfully evaluated and ranked ${scannedCount} candidate application(s) with AI ATS!` });
+    } catch (err) {
+      console.error('Batch ATS scan error:', err);
+      setMessage({ type: 'error', text: 'Batch ATS scanning encountered an error.' });
+    } finally {
+      setAtsScanLoading(false);
+      setScanningAppId(null);
+    }
+  };
 
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
   const [confirmDelete, setConfirmDelete] = useState<{ ids: string[], type: 'blogs' | 'projects' | 'jobs' | 'applications' } | null>(null);
@@ -348,6 +412,46 @@ export default function Admin() {
       setMessage({ type: 'error', text: errorMessage });
     } finally {
       setSeedLoading(false);
+    }
+  };
+
+  const handleSeedByTitle = async (directPublish = true, overrideTitle?: string) => {
+    const targetTitle = overrideTitle || aiSeedTitle || jTitle;
+    if (!targetTitle || !targetTitle.trim()) {
+      setMessage({ type: 'error', text: 'Please type a job position title first (e.g. "Senior React Developer").' });
+      return;
+    }
+
+    setAiSeedLoading(true);
+    setMessage({ type: 'success', text: `AI: Generating detailed job specifications for "${targetTitle.trim()}"...` });
+
+    try {
+      const jobData = await generateJobFromTitle(targetTitle.trim());
+
+      if (directPublish) {
+        await createJob(jobData);
+        setMessage({ type: 'success', text: `Job opening "${jobData.title}" generated & published via AI!` });
+        setAiSeedTitle('');
+        await loadData();
+      } else {
+        setEditingId(null);
+        setJTitle(jobData.title);
+        setJDepartment(jobData.department);
+        setJLocation(jobData.location || 'Remote');
+        setJType(jobData.type || 'Full-time');
+        setJExperience(jobData.experience || 'Mid-level');
+        setJSalary(jobData.salary || '');
+        setJOverview(jobData.overview);
+        setJResponsibilities(Array.isArray(jobData.responsibilities) ? jobData.responsibilities.join('\n') : '');
+        setJRequirements(Array.isArray(jobData.requirements) ? jobData.requirements.join('\n') : '');
+        setJStatus(jobData.status || 'open');
+        setMessage({ type: 'success', text: `Form populated with AI specs for "${jobData.title}". Review and click Publish!` });
+      }
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'AI job generation failed.';
+      setMessage({ type: 'error', text: errorMessage });
+    } finally {
+      setAiSeedLoading(false);
     }
   };
 
@@ -894,7 +998,19 @@ export default function Admin() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-2">Job Title *</label>
+                    <div className="flex justify-between items-center mb-2">
+                      <label className="text-[10px] font-bold uppercase tracking-widest text-text-muted">Job Title *</label>
+                      {jTitle.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => handleSeedByTitle(false, jTitle)}
+                          disabled={aiSeedLoading}
+                          className="text-[10px] text-neon-blue font-bold uppercase tracking-wider hover:underline flex items-center gap-1"
+                        >
+                          {aiSeedLoading ? <Loader2 size={10} className="animate-spin" /> : <Sparkles size={10} />} Auto-Fill Details with AI
+                        </button>
+                      )}
+                    </div>
                     <input
                       type="text"
                       required
@@ -1025,16 +1141,78 @@ export default function Admin() {
 
               {/* Sidebar with Seed & Job List Summary */}
               <div className="space-y-6">
-                <div className="bg-bg-surface p-6 rounded-[32px] border border-white/10">
-                  <h4 className="text-sm font-bold uppercase tracking-widest text-white mb-4">Quick Actions</h4>
-                  <button
-                    type="button"
-                    onClick={handleSeedCareers}
-                    disabled={seedLoading}
-                    className="w-full py-3 px-4 bg-neon-blue/10 border border-neon-blue/30 text-neon-blue rounded-2xl text-xs font-bold uppercase tracking-widest hover:bg-neon-blue hover:text-bg-base transition-all flex items-center justify-center gap-2"
-                  >
-                    {seedLoading ? <Loader2 className="animate-spin" size={14} /> : <><Database size={14} /> Seed Default Job Openings</>}
-                  </button>
+                <div className="bg-bg-surface p-6 rounded-[32px] border border-white/10 space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="text-neon-blue" size={18} />
+                    <h4 className="text-sm font-bold uppercase tracking-widest text-white">Seed Job by Title (AI)</h4>
+                  </div>
+                  <p className="text-xs text-text-muted leading-relaxed">
+                    Type any job position title below to automatically generate and seed a complete job posting with overview, responsibilities, and salary details.
+                  </p>
+
+                  <div className="space-y-3">
+                    <input
+                      type="text"
+                      placeholder="e.g. Senior AI Engineer..."
+                      value={aiSeedTitle}
+                      onChange={(e) => setAiSeedTitle(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleSeedByTitle(true);
+                        }
+                      }}
+                      className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-2.5 text-white text-xs outline-none focus:border-neon-blue transition-all"
+                    />
+
+                    {/* QUICK TITLE CHIPS */}
+                    <div className="flex flex-wrap gap-1.5">
+                      {['AI Engineer', 'Full Stack Dev', 'Cloud Architect', 'UI/UX Designer'].map((sug) => (
+                        <button
+                          key={sug}
+                          type="button"
+                          onClick={() => {
+                            setAiSeedTitle(sug);
+                            handleSeedByTitle(true, sug);
+                          }}
+                          className="px-2 py-1 bg-white/5 border border-white/10 rounded-lg text-[10px] text-text-muted hover:border-neon-blue hover:text-neon-blue transition-all"
+                        >
+                          + {sug}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleSeedByTitle(true)}
+                        disabled={aiSeedLoading || !aiSeedTitle.trim()}
+                        className="py-2.5 px-3 bg-neon-blue text-bg-base rounded-xl text-[11px] font-bold uppercase tracking-wider hover:bg-white transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-neon-blue/20 disabled:opacity-50"
+                      >
+                        {aiSeedLoading ? <Loader2 className="animate-spin" size={14} /> : <><Sparkles size={14} /> Seed Directly</>}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleSeedByTitle(false)}
+                        disabled={aiSeedLoading || !aiSeedTitle.trim()}
+                        className="py-2.5 px-3 bg-white/5 border border-white/10 text-white rounded-xl text-[11px] font-bold uppercase tracking-wider hover:border-neon-blue hover:text-neon-blue transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+                      >
+                        Auto-Fill Form
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-white/5">
+                    <button
+                      type="button"
+                      onClick={handleSeedCareers}
+                      disabled={seedLoading}
+                      className="w-full py-2.5 px-3 bg-white/5 border border-white/10 text-text-muted rounded-xl text-[10px] font-bold uppercase tracking-widest hover:border-white/20 hover:text-white transition-all flex items-center justify-center gap-2"
+                    >
+                      {seedLoading ? <Loader2 className="animate-spin" size={12} /> : <><Database size={12} /> Seed 4 Sample Positions</>}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Existing Jobs List */}
@@ -1092,64 +1270,193 @@ export default function Admin() {
             </div>
           )}
 
-          {/* SUBTAB 2: RECEIVED JOB APPLICATIONS & PDF CV PREVIEW */}
+          {/* SUBTAB 2: RECEIVED JOB APPLICATIONS & AI ATS SCANNER SUITE */}
           {careerSubTab === 'applications' && (
             <div className="space-y-8">
+              {/* ATS LEADERBOARD TOOLBAR & CONTROLS */}
+              <div className="bg-bg-surface p-6 rounded-[32px] border border-white/10 flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
+                <div className="flex flex-wrap items-center gap-4">
+                  {/* POSITION FILTER */}
+                  <div className="flex items-center gap-2">
+                    <Filter size={14} className="text-neon-blue" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-text-muted">Position:</span>
+                    <select
+                      value={atsFilterJob}
+                      onChange={(e) => setAtsFilterJob(e.target.value)}
+                      className="bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white outline-none focus:border-neon-blue transition-all"
+                    >
+                      <option value="all">All Openings ({applications.length})</option>
+                      {jobs.map(j => (
+                        <option key={j.id} value={j.id}>{j.title}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* SORT BY */}
+                  <div className="flex items-center gap-2">
+                    <ArrowUpDown size={14} className="text-neon-blue" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-text-muted">Rank By:</span>
+                    <select
+                      value={atsSortBy}
+                      onChange={(e) => setAtsSortBy(e.target.value as 'atsScore' | 'date' | 'status')}
+                      className="bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white outline-none focus:border-neon-blue transition-all"
+                    >
+                      <option value="atsScore">⚡ ATS Match Score (High → Low)</option>
+                      <option value="date">Submission Date (Newest First)</option>
+                      <option value="status">Application Status</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* BATCH SCAN BUTTON */}
+                <button
+                  onClick={handleBatchScanATS}
+                  disabled={atsScanLoading || applications.length === 0}
+                  className="px-6 py-3 bg-neon-blue text-bg-base font-bold text-xs uppercase tracking-widest rounded-2xl hover:bg-white transition-all shadow-lg shadow-neon-blue/20 flex items-center justify-center gap-2"
+                >
+                  {atsScanLoading ? (
+                    <><Loader2 className="animate-spin" size={16} /> Evaluating CVs with AI...</>
+                  ) : (
+                    <><Sparkles size={16} /> Auto-Rank All CVs with AI ATS</>
+                  )}
+                </button>
+              </div>
+
+              {/* CANDIDATE APPLICATIONS LIST / LEADERBOARD */}
               {applications.length === 0 ? (
                 <div className="py-24 text-center bg-bg-surface rounded-[32px] border border-white/5 border-dashed">
                   <FileText size={48} className="text-text-muted/30 mx-auto mb-4" />
                   <h3 className="text-xl font-bold mb-2">No Applications Received Yet</h3>
                   <p className="text-text-muted text-sm max-w-md mx-auto">
-                    When public candidates apply on the Careers page with their PDF CVs, their submissions will be archived here.
+                    When public candidates apply on the Careers page with their PDF CVs, their submissions will be archived and auto-scanned here.
                   </p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {applications.map((app) => (
-                    <motion.div
-                      key={app.id}
-                      layout
-                      onClick={() => setSelectedApp(app)}
-                      className="bg-bg-surface p-6 rounded-[32px] border border-white/10 hover:border-neon-blue/40 transition-all cursor-pointer shadow-xl relative group"
-                    >
-                      <div className="flex justify-between items-start gap-2 mb-3">
-                        <span className={`px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider ${
-                          app.status === 'new' ? 'bg-neon-blue/20 text-neon-blue border border-neon-blue/30' :
-                          app.status === 'shortlisted' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
-                          app.status === 'reviewed' ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
-                          'bg-red-500/20 text-red-400 border border-red-500/30'
-                        }`}>
-                          {app.status}
-                        </span>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (app.id) handleDeleteRequest([app.id], 'applications');
-                          }}
-                          className="p-1.5 text-text-muted hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
+                  {applications
+                    .filter(app => atsFilterJob === 'all' || app.jobId === atsFilterJob)
+                    .sort((a, b) => {
+                      if (atsSortBy === 'atsScore') return (b.atsScore ?? -1) - (a.atsScore ?? -1);
+                      if (atsSortBy === 'status') return a.status.localeCompare(b.status);
+                      return new Date(b.submittedAt as string || 0).getTime() - new Date(a.submittedAt as string || 0).getTime();
+                    })
+                    .map((app, index) => {
+                      const isTopRanked = atsSortBy === 'atsScore' && index === 0 && (app.atsScore ?? 0) >= 80;
+                      return (
+                        <motion.div
+                          key={app.id}
+                          layout
+                          onClick={() => setSelectedApp(app)}
+                          className={`bg-bg-surface p-6 rounded-[32px] border transition-all cursor-pointer shadow-xl relative group ${
+                            isTopRanked 
+                              ? 'border-neon-blue/80 bg-gradient-to-b from-neon-blue/10 to-bg-surface shadow-2xl shadow-neon-blue/10' 
+                              : 'border-white/10 hover:border-neon-blue/40'
+                          }`}
                         >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
+                          {/* TOP RANK BADGE FOR #1 CANDIDATE */}
+                          {isTopRanked && (
+                            <div className="absolute -top-3 left-6 px-3 py-0.5 bg-neon-blue text-bg-base text-[9px] font-extrabold uppercase tracking-widest rounded-full flex items-center gap-1 shadow-lg">
+                              <Star size={10} className="fill-bg-base" /> Top Candidate #1
+                            </div>
+                          )}
 
-                      <h4 className="text-lg font-bold text-white mb-1">{app.fullName}</h4>
-                      <p className="text-neon-blue text-xs font-bold mb-4 font-space-grotesk">{app.jobTitle}</p>
+                          <div className="flex justify-between items-start gap-2 mb-3 pt-1">
+                            {/* ATS SCORE BADGE */}
+                            {app.atsScore !== undefined ? (
+                              <div className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                                app.atsScore >= 85 ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
+                                app.atsScore >= 70 ? 'bg-neon-blue/20 text-neon-blue border border-neon-blue/30' :
+                                app.atsScore >= 50 ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30' :
+                                'bg-red-500/20 text-red-400 border border-red-500/30'
+                              }`}>
+                                <Sparkles size={12} /> {app.atsScore}% ATS • {app.matchRating || 'Match'}
+                              </div>
+                            ) : (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleScanSingleATS(app);
+                                }}
+                                disabled={scanningAppId === app.id}
+                                className="px-3 py-1 bg-white/5 border border-white/10 hover:border-neon-blue hover:text-neon-blue text-text-muted rounded-full text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-all"
+                              >
+                                {scanningAppId === app.id ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                                Scan ATS Score
+                              </button>
+                            )}
 
-                      <div className="space-y-1.5 text-xs text-text-muted font-mono mb-6">
-                        <p className="flex items-center gap-1.5"><Mail size={12} /> {app.email}</p>
-                        <p className="flex items-center gap-1.5"><Phone size={12} /> {app.phone}</p>
-                      </div>
+                            <div className="flex items-center gap-2">
+                              <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${
+                                app.status === 'new' ? 'bg-neon-blue/10 text-neon-blue' :
+                                app.status === 'shortlisted' ? 'bg-green-500/10 text-green-400' :
+                                app.status === 'reviewed' ? 'bg-yellow-500/10 text-yellow-400' : 'bg-red-500/10 text-red-400'
+                              }`}>
+                                {app.status}
+                              </span>
 
-                      <div className="pt-4 border-t border-white/5 flex items-center justify-between">
-                        <span className="text-[10px] text-text-muted flex items-center gap-1">
-                          <FileText size={12} className="text-neon-blue" /> PDF CV Attached
-                        </span>
-                        <span className="text-[10px] font-bold text-neon-blue uppercase tracking-widest group-hover:underline flex items-center gap-1">
-                          Review Application <Eye size={12} />
-                        </span>
-                      </div>
-                    </motion.div>
-                  ))}
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (app.id) handleDeleteRequest([app.id], 'applications');
+                                }}
+                                className="p-1.5 text-text-muted hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </div>
+
+                          <h4 className="text-lg font-bold text-white mb-1">{app.fullName}</h4>
+                          <p className="text-neon-blue text-xs font-bold mb-3 font-space-grotesk">{app.jobTitle}</p>
+
+                          {/* ATS SCORE BAR */}
+                          {app.atsScore !== undefined && (
+                            <div className="mb-4">
+                              <div className="h-1.5 w-full bg-black/50 rounded-full overflow-hidden border border-white/5">
+                                <div 
+                                  className={`h-full transition-all duration-500 ${
+                                    app.atsScore >= 85 ? 'bg-gradient-to-r from-neon-blue to-green-400' :
+                                    app.atsScore >= 70 ? 'bg-neon-blue' :
+                                    app.atsScore >= 50 ? 'bg-yellow-400' : 'bg-red-400'
+                                  }`}
+                                  style={{ width: `${app.atsScore}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="space-y-1.5 text-xs text-text-muted font-mono mb-4">
+                            <p className="flex items-center gap-1.5"><Mail size={12} /> {app.email}</p>
+                            <p className="flex items-center gap-1.5"><Phone size={12} /> {app.phone}</p>
+                          </div>
+
+                          {/* ATS MATCHED SKILLS CHIPS PREVIEW */}
+                          {app.atsAnalysis?.matchedSkills && app.atsAnalysis.matchedSkills.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mb-4">
+                              {app.atsAnalysis.matchedSkills.slice(0, 3).map((sk, idx) => (
+                                <span key={idx} className="px-2 py-0.5 bg-white/5 border border-white/10 rounded text-[9px] text-text-muted line-clamp-1">
+                                  ✓ {sk}
+                                </span>
+                              ))}
+                              {app.atsAnalysis.matchedSkills.length > 3 && (
+                                <span className="text-[9px] text-neon-blue font-mono self-center">
+                                  +{app.atsAnalysis.matchedSkills.length - 3} more
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="pt-3 border-t border-white/5 flex items-center justify-between">
+                            <span className="text-[10px] text-text-muted flex items-center gap-1">
+                              <FileText size={12} className="text-neon-blue" /> PDF CV Attached
+                            </span>
+                            <span className="text-[10px] font-bold text-neon-blue uppercase tracking-widest group-hover:underline flex items-center gap-1">
+                              Review Application <Eye size={12} />
+                            </span>
+                          </div>
+                        </motion.div>
+                      );
+                    })}
                 </div>
               )}
             </div>
@@ -1183,7 +1490,7 @@ export default function Admin() {
 
               <div className="pr-12 mb-6">
                 <div className="flex items-center gap-3 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-widest text-neon-blue">Applicant File</span>
+                  <span className="text-xs font-bold uppercase tracking-widest text-neon-blue">Candidate dossier</span>
                   <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                     selectedApp.status === 'new' ? 'bg-neon-blue/20 text-neon-blue' :
                     selectedApp.status === 'shortlisted' ? 'bg-green-500/20 text-green-400' :
@@ -1214,7 +1521,7 @@ export default function Admin() {
                 ))}
               </div>
 
-              {/* Candidate Info Grid */}
+              {/* Candidate Contact Grid */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 bg-black/30 p-5 rounded-2xl border border-white/5 text-xs">
                 <div>
                   <span className="text-text-muted font-bold block mb-1">Email:</span>
@@ -1234,6 +1541,113 @@ export default function Admin() {
                     <span className="text-text-muted italic">N/A</span>
                   )}
                 </div>
+              </div>
+
+              {/* AI ATS EVALUATION BREAKDOWN HUB */}
+              <div className="mb-8 bg-black/40 p-6 rounded-3xl border border-white/10 space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="text-neon-blue" size={20} />
+                    <h4 className="text-sm font-bold uppercase tracking-widest text-white">AI ATS Candidate Analysis</h4>
+                  </div>
+
+                  <button
+                    onClick={() => handleScanSingleATS(selectedApp)}
+                    disabled={scanningAppId === selectedApp.id}
+                    className="px-4 py-2 bg-neon-blue/10 border border-neon-blue/30 text-neon-blue hover:bg-neon-blue hover:text-bg-base rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 self-start sm:self-auto"
+                  >
+                    {scanningAppId === selectedApp.id ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                    Re-Evaluate CV
+                  </button>
+                </div>
+
+                {selectedApp.atsScore !== undefined ? (
+                  <div className="space-y-6">
+                    {/* SCORE CARDS */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="bg-white/5 p-4 rounded-2xl border border-white/5 text-center">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-1">ATS Match Score</span>
+                        <p className={`text-3xl font-extrabold font-space-grotesk ${
+                          selectedApp.atsScore >= 85 ? 'text-green-400' :
+                          selectedApp.atsScore >= 70 ? 'text-neon-blue' :
+                          selectedApp.atsScore >= 50 ? 'text-yellow-400' : 'text-red-400'
+                        }`}>
+                          {selectedApp.atsScore}%
+                        </p>
+                      </div>
+
+                      <div className="bg-white/5 p-4 rounded-2xl border border-white/5 text-center">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-1">Match Rating</span>
+                        <p className="text-lg font-bold text-white mt-1">
+                          {selectedApp.matchRating || 'Strong Match'}
+                        </p>
+                      </div>
+
+                      <div className="bg-white/5 p-4 rounded-2xl border border-white/5 text-center">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-1">Recommendation</span>
+                        <span className={`inline-block mt-1 px-3 py-1 rounded-full text-xs font-bold uppercase ${
+                          selectedApp.atsAnalysis?.recommendation === 'Shortlist for Interview' ? 'bg-green-500/20 text-green-400' :
+                          selectedApp.atsAnalysis?.recommendation === 'Hold for Review' ? 'bg-yellow-500/20 text-yellow-400' : 'bg-red-500/20 text-red-400'
+                        }`}>
+                          {selectedApp.atsAnalysis?.recommendation || 'Shortlist'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* EXECUTIVE AI SUMMARY */}
+                    {selectedApp.atsAnalysis?.summary && (
+                      <div className="bg-white/5 p-4 rounded-2xl border border-white/5">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-1">AI Executive Summary</span>
+                        <p className="text-xs text-text-muted leading-relaxed">
+                          {selectedApp.atsAnalysis.summary}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* SKILLS MATCHED & MISSING */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* MATCHED SKILLS */}
+                      <div className="bg-green-500/5 p-4 rounded-2xl border border-green-500/10">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-green-400 block mb-2">Matched Key Skills:</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {selectedApp.atsAnalysis?.matchedSkills?.map((sk, idx) => (
+                            <span key={idx} className="px-2.5 py-1 bg-green-500/10 border border-green-500/20 text-green-300 rounded-lg text-[10px]">
+                              ✓ {sk}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* MISSING SKILLS / GAPS */}
+                      <div className="bg-yellow-500/5 p-4 rounded-2xl border border-yellow-500/10">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-yellow-400 block mb-2">Skill Gaps / Missing Keywords:</span>
+                        {selectedApp.atsAnalysis?.missingSkills && selectedApp.atsAnalysis.missingSkills.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {selectedApp.atsAnalysis.missingSkills.map((sk, idx) => (
+                              <span key={idx} className="px-2.5 py-1 bg-yellow-500/10 border border-yellow-500/20 text-yellow-300 rounded-lg text-[10px]">
+                                ⚠ {sk}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-text-muted italic">No major skill gaps identified against job description.</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="py-6 text-center">
+                    <p className="text-xs text-text-muted mb-4">This candidate application has not been evaluated by the AI ATS Scanner yet.</p>
+                    <button
+                      onClick={() => handleScanSingleATS(selectedApp)}
+                      disabled={scanningAppId === selectedApp.id}
+                      className="px-6 py-3 bg-neon-blue text-bg-base font-bold text-xs uppercase tracking-widest rounded-2xl hover:bg-white transition-all shadow-lg flex items-center justify-center gap-2 mx-auto"
+                    >
+                      {scanningAppId === selectedApp.id ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+                      Run Instant AI ATS Scan
+                    </button>
+                  </div>
+                )}
               </div>
 
               {selectedApp.coverLetter && (

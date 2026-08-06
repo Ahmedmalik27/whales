@@ -1,4 +1,6 @@
 
+import { JobPosting } from './careerService';
+
 async function fetchWithRetry(url: string, options: RequestInit, retries = 1, backoff = 2000): Promise<Response> {
   try {
     const response = await fetch(url, options);
@@ -16,6 +18,54 @@ async function fetchWithRetry(url: string, options: RequestInit, retries = 1, ba
     throw error;
   }
 }
+
+export const generateJobFromTitle = async (title: string): Promise<JobPosting> => {
+  const cleanTitle = title.trim();
+  if (!cleanTitle) {
+    throw new Error('Please enter a valid job position title.');
+  }
+
+  try {
+    const response = await fetchWithRetry("/api/ai/generate-job", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: cleanTitle }),
+    });
+
+    if (response.ok) {
+      const data = await response.json();
+      return data as JobPosting;
+    }
+  } catch (err) {
+    console.warn("AI job generation proxy failed, using intelligent template builder:", err);
+  }
+
+  // Smart fallback template if AI route is offline or rate-limited
+  return {
+    title: cleanTitle,
+    department: cleanTitle.toLowerCase().includes('design') ? 'Design & UX' :
+                cleanTitle.toLowerCase().includes('data') || cleanTitle.toLowerCase().includes('ai') ? 'AI & Data Science' :
+                cleanTitle.toLowerCase().includes('cloud') || cleanTitle.toLowerCase().includes('devops') ? 'Cloud & Infrastructure' : 'Engineering',
+    location: 'Remote (Global)',
+    type: 'Full-time',
+    experience: cleanTitle.toLowerCase().includes('senior') || cleanTitle.toLowerCase().includes('lead') ? 'Senior' : 'Mid-level',
+    salary: '$110,000 - $150,000 / yr',
+    overview: `Whales Solution is seeking a talented ${cleanTitle} to lead key digital transformation and cloud software initiatives for global enterprise clients.`,
+    responsibilities: [
+      `Lead architecture and development of scalable production systems for ${cleanTitle}.`,
+      'Collaborate closely with cross-functional technical teams and client stakeholders.',
+      'Ensure code quality, automated testing, high performance, and security compliance.',
+      'Participate in agile sprint cycles and technical design reviews.'
+    ],
+    requirements: [
+      `3+ years of professional hands-on experience in a ${cleanTitle} or closely aligned role.`,
+      'Strong proficiency in modern software engineering practices, cloud platforms, and relevant stack.',
+      'Proven track record delivering robust software solutions in production environments.',
+      'Strong problem-solving ability and clear communication skills.'
+    ],
+    status: 'open'
+  };
+};
 
 export const generateBlogSeed = async (count: number = 5): Promise<unknown[]> => {
   try {

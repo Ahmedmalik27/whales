@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getJobs, submitJobApplication, JobPosting } from '../services/careerService';
+import { getJobs, submitJobApplication, scanApplicationATS, JobPosting } from '../services/careerService';
 import SEO from '../components/SEO';
 import { 
   Briefcase, 
@@ -27,8 +27,6 @@ export default function Careers() {
   const [jobs, setJobs] = useState<JobPosting[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedDepartment, setSelectedDepartment] = useState('All');
-  const [selectedType, setSelectedType] = useState('All');
 
   // Selected Job for Modal / Application
   const [activeJob, setActiveJob] = useState<JobPosting | null>(null);
@@ -50,6 +48,12 @@ export default function Careers() {
   const [submitting, setSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [atsResult, setAtsResult] = useState<{
+    score: number;
+    rating: string;
+    summary: string;
+    matchedSkills: string[];
+  } | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -114,7 +118,7 @@ export default function Careers() {
     setSubmitError(null);
 
     try {
-      await submitJobApplication({
+      const appData = {
         jobId: activeJob.id,
         jobTitle: activeJob.title,
         fullName,
@@ -125,7 +129,25 @@ export default function Careers() {
         resumeDataUrl: cvBase64,
         resumeFileName: cvFile.name,
         resumeFileSize: cvFile.size
-      });
+      };
+
+      const docId = await submitJobApplication(appData);
+
+      if (docId) {
+        // Automatically scan application with AI ATS scanner
+        const scanRes = await scanApplicationATS({
+          ...appData,
+          id: docId,
+          status: 'new'
+        }, activeJob);
+
+        setAtsResult({
+          score: scanRes.atsScore,
+          rating: scanRes.matchRating || 'Top Match',
+          summary: scanRes.atsAnalysis.summary,
+          matchedSkills: scanRes.atsAnalysis.matchedSkills
+        });
+      }
 
       setSubmitSuccess(true);
       resetForm();
@@ -163,17 +185,10 @@ export default function Careers() {
     setSubmitError(null);
   };
 
-  // Extract unique departments & types for filtering
-  const departments = ['All', ...Array.from(new Set(jobs.map(j => j.department)))];
-  const types = ['All', ...Array.from(new Set(jobs.map(j => j.type)))];
-
   const filteredJobs = jobs.filter(job => {
-    const matchesSearch = job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          job.department.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          job.overview.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesDepartment = selectedDepartment === 'All' || job.department === selectedDepartment;
-    const matchesType = selectedType === 'All' || job.type === selectedType;
-    return matchesSearch && matchesDepartment && matchesType;
+    return job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+           job.department.toLowerCase().includes(searchQuery.toLowerCase()) ||
+           job.overview.toLowerCase().includes(searchQuery.toLowerCase());
   });
 
   return (
@@ -205,10 +220,10 @@ export default function Careers() {
         </motion.div>
       </div>
 
-      {/* Filter & Search Bar */}
+      {/* Search Bar */}
       <div className="max-w-6xl mx-auto mb-12 relative z-10">
-        <div className="bg-bg-surface p-4 md:p-6 rounded-2xl md:rounded-[32px] border border-white/10 shadow-2xl backdrop-blur-xl flex flex-col md:flex-row items-center gap-4">
-          <div className="relative flex-1 w-full">
+        <div className="bg-bg-surface p-4 md:p-6 rounded-2xl md:rounded-[32px] border border-white/10 shadow-2xl backdrop-blur-xl">
+          <div className="relative w-full">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted" size={18} />
             <input 
               type="text" 
@@ -217,32 +232,6 @@ export default function Careers() {
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-black/40 border border-white/10 rounded-xl md:rounded-2xl pl-12 pr-4 py-3.5 text-white text-sm outline-none focus:border-neon-blue/50 transition-all"
             />
-          </div>
-
-          <div className="flex flex-wrap md:flex-nowrap gap-3 w-full md:w-auto">
-            <select
-              value={selectedDepartment}
-              onChange={(e) => setSelectedDepartment(e.target.value)}
-              className="bg-black/40 border border-white/10 rounded-xl md:rounded-2xl px-4 py-3.5 text-xs text-text-muted outline-none focus:border-neon-blue/50 font-bold uppercase tracking-wider"
-            >
-              {departments.map(dept => (
-                <option key={dept} value={dept} className="bg-bg-surface text-white">
-                  Dept: {dept}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={selectedType}
-              onChange={(e) => setSelectedType(e.target.value)}
-              className="bg-black/40 border border-white/10 rounded-xl md:rounded-2xl px-4 py-3.5 text-xs text-text-muted outline-none focus:border-neon-blue/50 font-bold uppercase tracking-wider"
-            >
-              {types.map(type => (
-                <option key={type} value={type} className="bg-bg-surface text-white">
-                  Type: {type}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
       </div>
@@ -447,20 +436,62 @@ export default function Careers() {
                     <motion.div
                       initial={{ opacity: 0, scale: 0.9 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      className="py-12 text-center space-y-6"
+                      className="py-8 text-center space-y-6"
                     >
-                      <div className="w-20 h-20 bg-green-500/10 border border-green-500/30 rounded-full flex items-center justify-center mx-auto text-green-500">
-                        <CheckCircle size={40} />
+                      <div className="w-16 h-16 bg-green-500/10 border border-green-500/30 rounded-full flex items-center justify-center mx-auto text-green-400">
+                        <CheckCircle size={36} />
                       </div>
-                      <h3 className="text-2xl font-bold font-space-grotesk">Application Transmitted!</h3>
-                      <p className="text-text-muted text-sm max-w-md mx-auto leading-relaxed">
-                        Thank you for applying for <span className="text-white font-bold">{activeJob.title}</span>. Our talent acquisition team will review your PDF CV and get in touch shortly.
+                      <div>
+                        <h3 className="text-2xl font-bold font-space-grotesk text-white">Application Received & Scanned!</h3>
+                        <p className="text-text-muted text-xs mt-1">
+                          Applied for <span className="text-white font-bold">{activeJob.title}</span>
+                        </p>
+                      </div>
+
+                      {/* AI ATS MATCH SCORE FEEDBACK CARD */}
+                      {atsResult && (
+                        <div className="bg-black/40 border border-white/10 rounded-2xl p-6 text-left space-y-4 max-w-xl mx-auto shadow-2xl">
+                          <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                            <div className="flex items-center gap-2">
+                              <Sparkles size={18} className="text-neon-blue" />
+                              <span className="text-xs font-bold uppercase tracking-widest text-white">AI ATS Match Rating</span>
+                            </div>
+                            <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
+                              atsResult.score >= 85 ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
+                              atsResult.score >= 70 ? 'bg-neon-blue/20 text-neon-blue border border-neon-blue/30' :
+                              'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
+                            }`}>
+                              {atsResult.rating} ({atsResult.score}%)
+                            </span>
+                          </div>
+
+                          <p className="text-xs text-text-muted leading-relaxed">
+                            {atsResult.summary}
+                          </p>
+
+                          {atsResult.matchedSkills.length > 0 && (
+                            <div>
+                              <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted block mb-2">Key Requirements Matched in CV:</span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {atsResult.matchedSkills.map((sk, idx) => (
+                                  <span key={idx} className="px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg text-[10px] text-white">
+                                    ✓ {sk}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <p className="text-text-muted text-xs max-w-md mx-auto leading-relaxed">
+                        Your resume has been indexed with priority status in our ATS database. Our engineering leads will review your application.
                       </p>
                       <button
                         onClick={closeJobModal}
-                        className="px-8 py-3 bg-white text-bg-base font-bold uppercase tracking-widest rounded-xl hover:bg-neon-blue transition-all"
+                        className="px-8 py-3 bg-white text-bg-base font-bold uppercase tracking-widest text-xs rounded-xl hover:bg-neon-blue transition-all"
                       >
-                        Close Window
+                        Done / Close Window
                       </button>
                     </motion.div>
                   ) : (

@@ -102,6 +102,171 @@ const chatWithGemini = async (apiKey: string, messages: Array<{ role: string, co
   return result.text || "";
 };
 
+interface ATSCandidateInput {
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  portfolioUrl?: string;
+  coverLetter?: string;
+  resumeFileName?: string;
+  resumeDataUrl?: string;
+}
+
+interface ATSJobInput {
+  title?: string;
+  department?: string;
+  overview?: string;
+  responsibilities?: string[];
+  requirements?: string[];
+}
+
+const scanATSWithGemini = async (apiKey: string, candidate: ATSCandidateInput, job: ATSJobInput) => {
+  const ai = getGeminiClient(apiKey);
+
+  const contents: Array<{ inlineData?: { mimeType: string; data: string }; text?: string } | string> = [];
+
+  if (candidate.resumeDataUrl && typeof candidate.resumeDataUrl === "string") {
+    const match = candidate.resumeDataUrl.match(/^data:(.+?);base64,(.+)$/);
+    if (match) {
+      const mimeType = match[1];
+      const base64Data = match[2];
+      contents.push({
+        inlineData: {
+          mimeType,
+          data: base64Data
+        }
+      });
+    }
+  }
+
+  const promptText = `
+You are an expert HR AI ATS (Applicant Tracking System) Scanner for Whales Solution, an enterprise cloud & software solutions agency.
+Evaluate this job application and candidate resume against the target Job Posting.
+
+TARGET JOB POSTING:
+- Title: ${job.title || "Not specified"}
+- Department: ${job.department || "Engineering / Tech"}
+- Overview: ${job.overview || "General position"}
+- Responsibilities: ${Array.isArray(job.responsibilities) ? job.responsibilities.join("; ") : "Not specified"}
+- Requirements: ${Array.isArray(job.requirements) ? job.requirements.join("; ") : "Not specified"}
+
+CANDIDATE DETAILS:
+- Full Name: ${candidate.fullName || "Candidate"}
+- Email: ${candidate.email || "N/A"}
+- Phone: ${candidate.phone || "N/A"}
+- Portfolio / LinkedIn: ${candidate.portfolioUrl || "None provided"}
+- Cover Note / Pitch: ${candidate.coverLetter || "None provided"}
+- Attached CV Filename: ${candidate.resumeFileName || "Resume.pdf"}
+
+INSTRUCTIONS:
+1. Thoroughly analyze the attached CV document and candidate details against the Job Requirements.
+2. Calculate a precise ATS Match Score from 0 to 100 based on keyword overlap, relevant work experience, skills alignment, and overall fit.
+3. Determine Match Rating: "Top Match" (85-100), "Strong Match" (70-84), "Potential Match" (50-69), or "Low Match" (below 50).
+4. Provide an executive 2-sentence summary of candidate suitability.
+5. Identify matched skills found in CV/profile matching the job requirements.
+6. Identify missing or weak required skills/keywords.
+7. Provide 2-4 key candidate strengths/highlights.
+8. Rate CV Formatting & Structure Score (0 to 100).
+9. Recommendation: "Shortlist for Interview", "Hold for Review", or "Reject".
+`;
+
+  contents.push(promptText);
+
+  const response = await ai.models.generateContent({
+    model: "gemini-3.1-flash-lite",
+    contents,
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          atsScore: { type: Type.INTEGER },
+          matchRating: { type: Type.STRING },
+          summary: { type: Type.STRING },
+          matchedSkills: { type: Type.ARRAY, items: { type: Type.STRING } },
+          missingSkills: { type: Type.ARRAY, items: { type: Type.STRING } },
+          strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+          formattingScore: { type: Type.INTEGER },
+          recommendation: { type: Type.STRING }
+        },
+        required: [
+          "atsScore",
+          "matchRating",
+          "summary",
+          "matchedSkills",
+          "missingSkills",
+          "strengths",
+          "formattingScore",
+          "recommendation"
+        ]
+      }
+    }
+  });
+
+  const text = response.text || "";
+  return JSON.parse(text);
+};
+
+const generateJobWithGemini = async (apiKey: string, title: string) => {
+  const ai = getGeminiClient(apiKey);
+
+  const promptText = `
+You are an expert Talent Acquisition Executive for Whales Solution, an enterprise cloud, AI, and digital transformation agency.
+Generate a comprehensive, realistic, and highly professional Job Posting based on the position title: "${title}".
+
+INSTRUCTIONS:
+1. Title: Refine or keep the title clean ("${title}").
+2. Department: Choose the most fitting department (e.g. "Engineering / AI", "Cloud & Infrastructure", "Product & Design", "Solutions & Consulting", "Cybersecurity").
+3. Location: Realistic format e.g. "Remote (Global)", "London, UK (Hybrid)", "New York, NY (Remote)".
+4. Type: "Full-time", "Contract", or "Part-time".
+5. Experience Level: "Junior", "Mid-level", "Senior", or "Lead / Principal".
+6. Salary: Realistic competitive compensation range e.g. "$120,000 - $160,000 / yr" or "£85,000 - £110,000 / yr".
+7. Overview: 2-3 engaging sentences introducing the role and its technical impact at Whales Solution.
+8. Responsibilities: 4-6 specific bullet points detailing key daily expectations.
+9. Requirements: 4-6 specific technical and soft skill bullet points required for the position.
+`;
+
+  const response = await ai.models.generateContent({
+    model: "gemini-3.1-flash-lite",
+    contents: promptText,
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          department: { type: Type.STRING },
+          location: { type: Type.STRING },
+          type: { type: Type.STRING },
+          experience: { type: Type.STRING },
+          salary: { type: Type.STRING },
+          overview: { type: Type.STRING },
+          responsibilities: { type: Type.ARRAY, items: { type: Type.STRING } },
+          requirements: { type: Type.ARRAY, items: { type: Type.STRING } },
+          status: { type: Type.STRING }
+        },
+        required: [
+          "title",
+          "department",
+          "location",
+          "type",
+          "experience",
+          "salary",
+          "overview",
+          "responsibilities",
+          "requirements",
+          "status"
+        ]
+      }
+    }
+  });
+
+  const text = response.text || "";
+  const parsed = JSON.parse(text);
+  parsed.status = "open";
+  return parsed;
+};
+
 // Diagnostic endpoint
 app.get("/api/ai/config-check", async (req, res) => {
   const apiKey = getApiKey();
@@ -364,6 +529,35 @@ app.post("/api/contact", async (req, res) => {
   }
 });
 
+app.post("/api/ai/generate-job", async (req, res) => {
+  const { title } = req.body;
+  const apiKey = getApiKey();
+
+  try {
+    if (!apiKey) {
+      return res.status(500).json({ error: "No AI API keys configured." });
+    }
+    if (!title || typeof title !== "string" || !title.trim()) {
+      return res.status(400).json({ error: "Job title is required." });
+    }
+    const jobData = await generateJobWithGemini(apiKey, title.trim());
+    return res.json(jobData);
+  } catch (error: unknown) {
+    console.error("Job Generation Proxy Error:", error);
+    const err = error as { status?: number; code?: number; message?: string; details?: unknown };
+    const errorMessage = err.message || "Failed to generate job posting";
+    const status = (err.status === 429 || err.code === 429 || errorMessage.includes("429")) ? 429 : 
+                   (err.status === 503 || err.code === 503 || errorMessage.toLowerCase().includes("overloaded") || errorMessage.toLowerCase().includes("unavailable")) ? 503 : 500;
+
+    res.status(status).json({ 
+      error: errorMessage, 
+      code: status,
+      advice: status === 429 ? "AI Quota exhausted." : "",
+      details: status === 503 ? "Model is currently overloaded or experiencing high demand. Please retry in a few seconds." : "Operation failed"
+    });
+  }
+});
+
 app.post("/api/ai/generate-blog", async (req, res) => {
   const { count = 5 } = req.body;
   const apiKey = getApiKey();
@@ -386,6 +580,35 @@ app.post("/api/ai/generate-blog", async (req, res) => {
       code: status,
       advice: status === 429 ? "AI Quota exhausted. You can upgrade to a higher tier in the Settings > Secrets panel (Paid Model Flow)." : "",
       details: status === 503 ? "Model is currently overloaded or experiencing high demand. Please retry in a few seconds." : "Operation failed"
+    });
+  }
+});
+
+app.post("/api/ai/scan-ats", async (req, res) => {
+  const { candidate, job } = req.body;
+  const apiKey = getApiKey();
+
+  try {
+    if (!apiKey) {
+      return res.status(500).json({ error: "No AI API keys configured." });
+    }
+    if (!candidate) {
+      return res.status(400).json({ error: "Candidate details are required." });
+    }
+    const result = await scanATSWithGemini(apiKey, candidate, job || {});
+    return res.json(result);
+  } catch (error: unknown) {
+    console.error("ATS AI Scan Error:", error);
+    const err = error as { status?: number; code?: number; message?: string; details?: unknown };
+    const errorMessage = err.message || "Failed to scan CV with ATS";
+    const status = (err.status === 429 || err.code === 429 || errorMessage.includes("429")) ? 429 : 
+                   (err.status === 503 || err.code === 503 || errorMessage.toLowerCase().includes("overloaded") || errorMessage.toLowerCase().includes("unavailable")) ? 503 : 500;
+
+    res.status(status).json({ 
+      error: errorMessage, 
+      code: status,
+      advice: status === 429 ? "AI Quota exhausted." : "",
+      details: status === 503 ? "Model is currently overloaded." : "Operation failed"
     });
   }
 });
