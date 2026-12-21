@@ -393,8 +393,8 @@ export default function Home() {
             <div className="space-y-4 text-text-muted text-sm md:text-base">
               <p className="flex items-center gap-2 flex-wrap">
                 <strong>Email:</strong> 
-                <a href="mailto:teamwhalessolution@gmail.com" className="text-white hover:text-neon-blue transition-colors">
-                  teamwhalessolution@gmail.com
+                <a href="mailto:contact@whalessolution.com" className="text-white hover:text-neon-blue transition-colors">
+                  contact@whalessolution.com
                 </a>
               </p>
               <div className="flex items-center gap-2 flex-wrap">
@@ -579,7 +579,7 @@ function ContactForm() {
             
             <div className="flex flex-col gap-2 pt-2 border-t border-white/5">
               <a 
-                href={`mailto:teamwhalessolution@gmail.com?subject=Whales Inquiry&body=Hi Whales Team, I'd like to discuss a project...`}
+                href={`mailto:contact@whalessolution.com?subject=Whales Inquiry&body=Hi Whales Team, I'd like to discuss a project...`}
                 className="w-full py-3 bg-white text-bg-base rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-neon-blue transition-all flex items-center justify-center gap-2"
               >
                 <Mail size={12} /> Send Direct Email (Failover)
