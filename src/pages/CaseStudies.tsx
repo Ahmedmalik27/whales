@@ -40,7 +40,7 @@ const CASE_STUDIES: CaseStudy[] = [
       'Google Merchant Center feed management, plus CJ Dropshipping supply integration.',
       'Ongoing SEO, paid advertising and social media management across the group.',
     ],
-    stack: ['eBay API', 'Amazon', 'Temu', 'Google Merchant Center', 'CJ Dropshipping', 'WordPress', 'SEO', 'Paid ads', 'Social'],
+    stack: ['eBay API', 'Amazon', 'Google Merchant Center', 'CJ Dropshipping', 'WordPress', 'SEO', 'Paid ads', 'Social'],
   },
   {
     id: 'furniture-uk-direct',
@@ -49,20 +49,22 @@ const CASE_STUDIES: CaseStudy[] = [
     sector: 'Furniture retail / WooCommerce',
     icon: PackageSearch,
     summary:
-      'A UK furniture store running a catalogue of more than 800 products on WooCommerce, supplied on a 7 to 10 day delivery model, and expanding into social commerce.',
+      'A UK furniture store running a catalogue of more than 800 products on WooCommerce, selling the same range through eBay and Amazon, supplied on a 7 to 10 day delivery model, and expanding into social commerce.',
     challenge: [
       'A catalogue large enough that manual product and content management does not scale.',
       'Delivery expectations set by the supplier, which have to be communicated clearly or they become support tickets and disputes.',
       'Competing in a furniture market where the established names hold the obvious search terms.',
+      'The same catalogue listed on eBay and Amazon as well as the store, so stock and prices have to agree across all three.',
       'Extending the same catalogue into new sales channels without duplicating the work.',
     ],
     built: [
       'The storefront itself, built on WordPress and WooCommerce around a catalogue of 800+ products.',
       'Product and category structure designed so the catalogue stays navigable as it grows.',
       'An ongoing SEO programme targeting the specific, buyable search terms rather than the head terms held by national retailers.',
+      'eBay and Amazon marketplace listings, kept in step with the WooCommerce catalogue.',
       'TikTok Shop setup, taking the existing catalogue into social commerce.',
     ],
-    stack: ['WordPress', 'WooCommerce', 'Technical SEO', 'TikTok Shop'],
+    stack: ['WordPress', 'WooCommerce', 'eBay', 'Amazon', 'Technical SEO', 'TikTok Shop'],
   },
   {
     id: 'petsupplier',
@@ -71,18 +73,20 @@ const CASE_STUDIES: CaseStudy[] = [
     sector: 'Pet supplies / dropshipping',
     icon: PawPrint,
     summary:
-      'A UK pet supplies store built on a dropshipping model, where margins are thin and the whole business depends on being found by the right buyers.',
+      'A UK pet supplies store built on a dropshipping model and sold through eBay and Amazon as well as its own site, where margins are thin and the business depends on being found by the right buyers.',
     challenge: [
       'A dropshipping model, so profitability depends on cheap, well-qualified traffic rather than on markup.',
       'A crowded UK pet market dominated by large retailers with established domain authority.',
+      'The same products sold on eBay and Amazon alongside the store, which only works if stock and pricing stay aligned.',
       'Building enough trust for a first purchase from an unfamiliar brand.',
     ],
     built: [
       'The storefront, product structure and supplier flow behind it.',
       'An SEO programme aimed at long-tail product and problem searches where a smaller store can realistically rank.',
+      'eBay and Amazon listings running alongside the store, from the same product data.',
       'Social presence built alongside the site, so the brand has somewhere to prove it is real.',
     ],
-    stack: ['eCommerce build', 'Technical SEO', 'Social media'],
+    stack: ['eCommerce build', 'eBay', 'Amazon', 'Technical SEO', 'Social media'],
   },
 ];
 
