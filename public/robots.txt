@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /admin
 
-Sitemap: https://whalessolution.com/sitemap.xml
+Sitemap: https://www.whalessolution.com/sitemap.xml
