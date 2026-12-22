@@ -304,7 +304,10 @@ app.get(["/sitemap.xml", "/api/sitemap.xml"], async (req, res) => {
     { path: "web-development", priority: "0.9", changefreq: "monthly" },
     { path: "graphic-design", priority: "0.9", changefreq: "monthly" },
     { path: "google-ads", priority: "0.9", changefreq: "monthly" },
-    { path: "ai-agents", priority: "0.9", changefreq: "monthly" }
+    { path: "ai-agents", priority: "0.9", changefreq: "monthly" },
+    { path: "ebay-api-integration", priority: "0.9", changefreq: "monthly" },
+    { path: "case-studies", priority: "0.8", changefreq: "monthly" },
+    { path: "careers", priority: "0.6", changefreq: "monthly" }
   ];
 
   const blogUrls: string[] = [];
@@ -445,7 +448,7 @@ app.get(["/sitemap.xml", "/api/sitemap.xml"], async (req, res) => {
   // Add primary & service pages
   for (const page of primaryPages) {
     xml += `  <url>\n`;
-    xml += `    <loc>https://whalessolution.com/${page.path}</loc>\n`;
+    xml += `    <loc>https://www.whalessolution.com/${page.path}</loc>\n`;
     xml += `    <lastmod>${today}</lastmod>\n`;
     xml += `    <changefreq>${page.changefreq}</changefreq>\n`;
     xml += `    <priority>${page.priority}</priority>\n`;
@@ -455,7 +458,7 @@ app.get(["/sitemap.xml", "/api/sitemap.xml"], async (req, res) => {
   // Add dynamic blog pages
   for (const slug of blogUrls) {
     xml += `  <url>\n`;
-    xml += `    <loc>https://whalessolution.com/blog/${slug}</loc>\n`;
+    xml += `    <loc>https://www.whalessolution.com/blog/${slug}</loc>\n`;
     xml += `    <lastmod>${today}</lastmod>\n`;
     xml += `    <changefreq>weekly</changefreq>\n`;
     xml += `    <priority>0.8</priority>\n`;
@@ -465,7 +468,7 @@ app.get(["/sitemap.xml", "/api/sitemap.xml"], async (req, res) => {
   // Add projects (anchored links so search engines catalog project sections)
   for (const projId of uniqueProjectUrls) {
     xml += `  <url>\n`;
-    xml += `    <loc>https://whalessolution.com/projects#${projId}</loc>\n`;
+    xml += `    <loc>https://www.whalessolution.com/projects#${projId}</loc>\n`;
     xml += `    <lastmod>${today}</lastmod>\n`;
     xml += `    <changefreq>monthly</changefreq>\n`;
     xml += `    <priority>0.7</priority>\n`;
