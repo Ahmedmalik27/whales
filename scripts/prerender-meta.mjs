@@ -97,6 +97,23 @@ const ROUTES = [
     service: 'Graphic Design and UI/UX',
   },
   {
+    path: '/ebay-api-integration',
+    title: 'eBay API Integration Services | Whales Solution',
+    description:
+      'Custom eBay API integration: listing automation, real-time inventory sync across eBay, Amazon and your own store, and automated order and dispatch handling.',
+    keywords:
+      'eBay API integration, eBay listing automation, multichannel inventory sync, eBay Amazon integration, marketplace automation, ecommerce integration UK',
+    service: 'eBay API Integration',
+  },
+  {
+    path: '/case-studies',
+    title: 'eCommerce Case Studies & Client Work | Whales Solution',
+    description:
+      'How we build and run multichannel eCommerce: eBay API integration for Ichiban Group, an 800-product WooCommerce store for Furniture UK Direct, and SEO for PetSupplier.',
+    keywords:
+      'ecommerce case studies, eBay API integration case study, WooCommerce development UK, multichannel retail, dropshipping SEO, agency portfolio',
+  },
+  {
     path: '/projects',
     title: 'Case Studies & Our Work | Whales Solution',
     description:
