@@ -30,11 +30,13 @@ export default function Navbar() {
     { name: 'Graphic Design', path: '/graphic-design' },
     { name: 'Google Ads', path: '/google-ads' },
     { name: 'AI Agents', path: '/ai-agents' },
+    { name: 'eBay API Integration', path: '/ebay-api-integration' },
   ];
 
   const menuItems = [
     { name: 'Home', path: '/' },
     { name: 'Projects', path: '/projects' },
+    { name: 'Case Studies', path: '/case-studies' },
     { name: 'Blog', path: '/blog' },
     { name: 'Careers', path: '/careers' },
   ];
@@ -122,6 +124,9 @@ export default function Navbar() {
  
             <li>
               <Link to="/projects" className="text-[14px] lg:text-[15px] font-medium text-text-muted hover:text-white transition-all py-1 block hover:scale-105 transform">Projects</Link>
+            </li>
+            <li>
+              <Link to="/case-studies" className="text-[14px] lg:text-[15px] font-medium text-text-muted hover:text-white transition-all py-1 block hover:scale-105 transform">Case Studies</Link>
             </li>
             <li>
               <Link to="/blog" className="text-[14px] lg:text-[15px] font-medium text-text-muted hover:text-white transition-all py-1 block hover:scale-105 transform">Blog</Link>
