@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
-import { Store, PackageSearch, PawPrint, ArrowRight, ExternalLink } from 'lucide-react';
+import { Store, PackageSearch, PawPrint, Globe, ArrowRight, ExternalLink } from 'lucide-react';
 import SEO from '../components/SEO';
 
 interface CaseStudy {
@@ -87,6 +87,28 @@ const CASE_STUDIES: CaseStudy[] = [
       'Social presence built alongside the site, so the brand has somewhere to prove it is real.',
     ],
     stack: ['eCommerce build', 'eBay', 'Amazon', 'Technical SEO', 'Social media'],
+  },
+  {
+    id: 'pkbazaar',
+    name: 'PK Bazaar',
+    url: 'https://pkbazaar.pk',
+    sector: 'Cross-border eCommerce / Pakistan',
+    icon: Globe,
+    summary:
+      'An import storefront bringing international supplements, beauty and personal care brands into Pakistan, with cash on delivery, WhatsApp ordering and a sourcing service for anything not already listed.',
+    challenge: [
+      'A cross-border import model, so pricing has to absorb shipping, duties and currency movement and still look fair next to local alternatives.',
+      'eBay and Amazon do not operate as sales channels in Pakistan, so there is no marketplace traffic to fall back on. Every order has to be earned through search, social or WhatsApp.',
+      'Cash on delivery is the norm in the market, which puts the risk of every unfulfilled order on the store.',
+      'Shoppers search for the international brand names they already know, not for categories.',
+    ],
+    built: [
+      'The storefront and catalogue across supplements, beauty, personal care, baby and oral care.',
+      'A custom sourcing flow: a customer sends a product link and the team quotes and imports it, turning requests for unlisted products into orders.',
+      'Cash on delivery and WhatsApp ordering, matching how people in the market actually buy.',
+      'Product pages and SEO built around the branded, price-in-Pakistan searches that drive this category.',
+    ],
+    stack: ['WordPress', 'WooCommerce', 'Technical SEO', 'WhatsApp commerce', 'Cash on delivery'],
   },
 ];
 
