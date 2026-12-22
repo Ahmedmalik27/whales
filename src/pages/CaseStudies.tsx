@@ -20,24 +20,27 @@ const CASE_STUDIES: CaseStudy[] = [
     id: 'ichiban-group',
     name: 'Ichiban Group',
     url: 'https://ichibangroup.co.uk',
-    sector: 'Multichannel eCommerce',
+    sector: 'Diversified group / Multichannel eCommerce',
     icon: Store,
     summary:
-      'A multi-store retail operation selling across eBay, Amazon, Temu, Facebook Marketplace and its own storefronts, with listings, stock and orders that all had to agree with each other.',
+      'A diversified group trading since 1981 across finance, real estate, hospitality, eCommerce, education and media. We build and run the web platform behind every division, and handle their SEO, paid ads and social alongside it.',
     challenge: [
+      'Seven distinct businesses, each needing its own site, its own audience and its own marketing, while still reading as one group.',
+      'A corporate hub that has to route very different visitors, from landlords and borrowers to property buyers, students and shoppers, to the right division.',
       'Products listed across several marketplaces, each with its own rules for titles, item specifics and categories.',
       'Stock held in one place but sold in many, which is where overselling and cancelled orders begin.',
-      'Orders arriving through different channels and needing to reach the same dispatch process.',
       'Product feeds for Google Merchant Center that fail quietly and take listings offline.',
     ],
     built: [
+      'The group corporate site at ichibangroup.co.uk, presenting every division and routing enquiries to the right one.',
+      'Separate web platforms for each division: Capital, Stays, Estates and Academy, built and maintained by our team.',
       'A direct eBay API integration for listing creation, revision and order retrieval, replacing manual work in Seller Hub.',
       'Synchronisation so stock and price changes propagate to every channel from a single source of truth.',
       'Order and dispatch flow connecting marketplace orders through to fulfilment and tracking upload.',
       'Google Merchant Center feed management, plus CJ Dropshipping supply integration.',
-      'The group websites themselves, built and maintained by our team.',
+      'Ongoing SEO, paid advertising and social media management across the group.',
     ],
-    stack: ['eBay API', 'Amazon', 'Temu', 'Google Merchant Center', 'CJ Dropshipping', 'Custom integrations'],
+    stack: ['eBay API', 'Amazon', 'Temu', 'Google Merchant Center', 'CJ Dropshipping', 'WordPress', 'SEO', 'Paid ads', 'Social'],
   },
   {
     id: 'furniture-uk-direct',
@@ -115,7 +118,7 @@ const CaseStudies = () => {
     <div className="pt-24 pb-20 px-6 md:px-[8%] min-h-screen bg-bg-base">
       <SEO
         title="eCommerce & Marketplace Case Studies"
-        description="How we build and run multichannel eCommerce: eBay API integration for Ichiban Group, an 800-product WooCommerce store for Furniture UK Direct, and SEO for PetSupplier."
+        description="Case studies from Whales Solution: the Ichiban Group platform and eBay API integration, an 800-product WooCommerce store for Furniture UK Direct, and eCommerce SEO for PetSupplier."
         keywords="ecommerce case studies, eBay API integration case study, WooCommerce development UK, multichannel retail, dropshipping SEO, Whales Solution portfolio"
         schema={{
           '@context': 'https://schema.org',
@@ -235,8 +238,8 @@ const CaseStudies = () => {
           More sites we have built
         </h2>
         <p className="text-text-muted leading-relaxed mb-8">
-          Alongside the stores above, we build and maintain the web platforms behind the Ichiban
-          Group companies, across property management, finance, sales and training.
+          Each Ichiban Group division has its own site and its own audience. We built all of them,
+          and we handle their SEO, paid advertising and social media as well.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
