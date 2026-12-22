@@ -1,0 +1,237 @@
+import { motion } from 'motion/react';
+import { Link } from 'react-router-dom';
+import { Store, PackageSearch, PawPrint, ArrowRight, ExternalLink } from 'lucide-react';
+import SEO from '../components/SEO';
+
+interface CaseStudy {
+  id: string;
+  name: string;
+  url: string;
+  sector: string;
+  icon: typeof Store;
+  summary: string;
+  challenge: string[];
+  built: string[];
+  stack: string[];
+}
+
+const CASE_STUDIES: CaseStudy[] = [
+  {
+    id: 'ichiban-group',
+    name: 'Ichiban Group',
+    url: 'https://ichibangroup.co.uk',
+    sector: 'Multichannel eCommerce',
+    icon: Store,
+    summary:
+      'A multi-store retail operation selling across eBay, Amazon, Temu, Facebook Marketplace and its own storefronts, with listings, stock and orders that all had to agree with each other.',
+    challenge: [
+      'Products listed across several marketplaces, each with its own rules for titles, item specifics and categories.',
+      'Stock held in one place but sold in many, which is where overselling and cancelled orders begin.',
+      'Orders arriving through different channels and needing to reach the same dispatch process.',
+      'Product feeds for Google Merchant Center that fail quietly and take listings offline.',
+    ],
+    built: [
+      'A direct eBay API integration for listing creation, revision and order retrieval, replacing manual work in Seller Hub.',
+      'Synchronisation so stock and price changes propagate to every channel from a single source of truth.',
+      'Order and dispatch flow connecting marketplace orders through to fulfilment and tracking upload.',
+      'Google Merchant Center feed management, plus CJ Dropshipping supply integration.',
+      'The group websites themselves, built and maintained by our team.',
+    ],
+    stack: ['eBay API', 'Amazon', 'Temu', 'Google Merchant Center', 'CJ Dropshipping', 'Custom integrations'],
+  },
+  {
+    id: 'furniture-uk-direct',
+    name: 'Furniture UK Direct',
+    url: 'https://furnitureukdirect.com',
+    sector: 'Furniture retail / WooCommerce',
+    icon: PackageSearch,
+    summary:
+      'A UK furniture store running a catalogue of more than 800 products on WooCommerce, supplied on a 7 to 10 day delivery model, and expanding into social commerce.',
+    challenge: [
+      'A catalogue large enough that manual product and content management does not scale.',
+      'Delivery expectations set by the supplier, which have to be communicated clearly or they become support tickets and disputes.',
+      'Competing in a furniture market where the established names hold the obvious search terms.',
+      'Extending the same catalogue into new sales channels without duplicating the work.',
+    ],
+    built: [
+      'The storefront itself, built on WordPress and WooCommerce around a catalogue of 800+ products.',
+      'Product and category structure designed so the catalogue stays navigable as it grows.',
+      'An ongoing SEO programme targeting the specific, buyable search terms rather than the head terms held by national retailers.',
+      'TikTok Shop setup, taking the existing catalogue into social commerce.',
+    ],
+    stack: ['WordPress', 'WooCommerce', 'Technical SEO', 'TikTok Shop'],
+  },
+  {
+    id: 'petsupplier',
+    name: 'PetSupplier',
+    url: 'https://petsupplier.co.uk',
+    sector: 'Pet supplies / dropshipping',
+    icon: PawPrint,
+    summary:
+      'A UK pet supplies store built on a dropshipping model, where margins are thin and the whole business depends on being found by the right buyers.',
+    challenge: [
+      'A dropshipping model, so profitability depends on cheap, well-qualified traffic rather than on markup.',
+      'A crowded UK pet market dominated by large retailers with established domain authority.',
+      'Building enough trust for a first purchase from an unfamiliar brand.',
+    ],
+    built: [
+      'The storefront, product structure and supplier flow behind it.',
+      'An SEO programme aimed at long-tail product and problem searches where a smaller store can realistically rank.',
+      'Social presence built alongside the site, so the brand has somewhere to prove it is real.',
+    ],
+    stack: ['eCommerce build', 'Technical SEO', 'Social media'],
+  },
+];
+
+const CaseStudies = () => {
+  return (
+    <div className="pt-24 pb-20 px-6 md:px-[8%] min-h-screen bg-bg-base">
+      <SEO
+        title="eCommerce & Marketplace Case Studies"
+        description="How we build and run multichannel eCommerce: eBay API integration for Ichiban Group, an 800-product WooCommerce store for Furniture UK Direct, and SEO for PetSupplier."
+        keywords="ecommerce case studies, eBay API integration case study, WooCommerce development UK, multichannel retail, dropshipping SEO, Whales Solution portfolio"
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          'name': 'Whales Solution Case Studies',
+          'description':
+            'Detailed case studies covering multichannel marketplace integration, WooCommerce storefronts and eCommerce SEO delivered by Whales Solution.',
+          'publisher': {
+            '@type': 'Organization',
+            'name': 'Whales Solution',
+            'url': 'https://www.whalessolution.com/',
+          },
+          'mainEntity': {
+            '@type': 'ItemList',
+            'itemListElement': CASE_STUDIES.map((study, index) => ({
+              '@type': 'ListItem',
+              'position': index + 1,
+              'name': study.name,
+              'url': `https://www.whalessolution.com/case-studies#${study.id}`,
+            })),
+          },
+        }}
+      />
+
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="max-w-4xl mx-auto"
+      >
+        <div className="inline-flex items-center gap-2 px-3 py-1 bg-neon-blue/10 border border-neon-blue/20 rounded-full mb-6">
+          <span className="text-[10px] font-bold text-neon-blue uppercase tracking-widest">
+            Case Studies
+          </span>
+        </div>
+
+        <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold font-space-grotesk leading-tight mb-8">
+          Work we have <span className="text-neon-blue">built and run</span>
+        </h1>
+
+        <p className="text-xl text-text-muted leading-relaxed mb-16">
+          These are not mockups. Each of these is a live store with real orders, real suppliers and
+          real customers, and our team has been inside the operations of every one of them.
+        </p>
+
+        <div className="space-y-16">
+          {CASE_STUDIES.map((study) => {
+            const Icon = study.icon;
+            return (
+              <article
+                key={study.id}
+                id={study.id}
+                className="p-8 md:p-10 bg-white/5 border border-white/10 rounded-3xl scroll-mt-28"
+              >
+                <div className="flex items-start gap-4 mb-6">
+                  <Icon className="w-10 h-10 text-neon-blue shrink-0" />
+                  <div>
+                    <h2 className="text-2xl md:text-3xl font-bold font-space-grotesk">
+                      {study.name}
+                    </h2>
+                    <p className="text-[11px] font-bold text-neon-blue uppercase tracking-widest mt-1">
+                      {study.sector}
+                    </p>
+                  </div>
+                </div>
+
+                <p className="text-lg text-text-muted leading-relaxed mb-8">{study.summary}</p>
+
+                <h3 className="text-sm font-bold uppercase tracking-widest text-white/70 mb-4">
+                  The challenge
+                </h3>
+                <ul className="space-y-3 mb-8">
+                  {study.challenge.map((line) => (
+                    <li key={line} className="flex gap-3 text-text-muted text-sm leading-relaxed">
+                      <span className="text-neon-blue shrink-0">&bull;</span>
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <h3 className="text-sm font-bold uppercase tracking-widest text-white/70 mb-4">
+                  What we built
+                </h3>
+                <ul className="space-y-3 mb-8">
+                  {study.built.map((line) => (
+                    <li key={line} className="flex gap-3 text-text-muted text-sm leading-relaxed">
+                      <ArrowRight className="w-4 h-4 text-neon-blue shrink-0 mt-1" />
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex flex-wrap gap-2 mb-8">
+                  {study.stack.map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-3 py-1 text-[11px] font-bold uppercase tracking-wider bg-neon-blue/10 border border-neon-blue/20 text-neon-blue rounded-full"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+
+                <a
+                  href={study.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-neon-blue font-bold hover:gap-3 transition-all"
+                >
+                  Visit the live site <ExternalLink className="w-4 h-4" />
+                </a>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="relative p-10 bg-neon-blue rounded-3xl overflow-hidden mt-20">
+          <div className="relative z-10">
+            <h2 className="text-3xl font-bold text-bg-base mb-4">
+              Running something similar?
+            </h2>
+            <p className="text-bg-base/80 mb-8 max-w-xl">
+              If you sell across more than one channel, the problems above will look familiar. Tell us
+              where yours are and we will tell you what is worth fixing first.
+            </p>
+            <div className="flex flex-wrap gap-4">
+              <Link
+                to="/#contact"
+                className="inline-block px-8 py-4 bg-bg-base text-white rounded-xl font-bold hover:scale-105 transition-all shadow-xl"
+              >
+                Start a conversation
+              </Link>
+              <Link
+                to="/ebay-api-integration"
+                className="inline-block px-8 py-4 bg-bg-base/10 text-bg-base border border-bg-base/30 rounded-xl font-bold hover:bg-bg-base/20 transition-all"
+              >
+                eBay API integration
+              </Link>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+export default CaseStudies;
