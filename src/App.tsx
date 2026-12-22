@@ -13,6 +13,8 @@ import WebDevelopment from './pages/services/WebDevelopment';
 import GraphicDesign from './pages/services/GraphicDesign';
 import GoogleAds from './pages/services/GoogleAds';
 import AIAgents from './pages/services/AIAgents';
+import EbayIntegration from './pages/services/EbayIntegration';
+import CaseStudies from './pages/CaseStudies';
 import AiSalesAgent from './components/AiSalesAgent';
 
 interface CustomWindow extends Window {
@@ -101,6 +103,10 @@ export default function App() {
         <Route path="/graphic-design" element={<GraphicDesign />} />
         <Route path="/google-ads" element={<GoogleAds />} />
         <Route path="/ai-agents" element={<AIAgents />} />
+        <Route path="/ebay-api-integration" element={<EbayIntegration />} />
+
+        {/* Proof */}
+        <Route path="/case-studies" element={<CaseStudies />} />
       </Routes>
       <AiSalesAgent />
     </Layout>
