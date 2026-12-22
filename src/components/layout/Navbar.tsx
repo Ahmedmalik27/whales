@@ -126,7 +126,7 @@ export default function Navbar() {
               <Link to="/projects" className="text-[14px] lg:text-[15px] font-medium text-text-muted hover:text-white transition-all py-1 block hover:scale-105 transform">Projects</Link>
             </li>
             <li>
-              <Link to="/case-studies" className="text-[14px] lg:text-[15px] font-medium text-text-muted hover:text-white transition-all py-1 block hover:scale-105 transform">Case Studies</Link>
+              <Link to="/case-studies" className="text-[14px] lg:text-[15px] font-medium text-text-muted hover:text-white transition-all py-1 block hover:scale-105 transform whitespace-nowrap">Case Studies</Link>
             </li>
             <li>
               <Link to="/blog" className="text-[14px] lg:text-[15px] font-medium text-text-muted hover:text-white transition-all py-1 block hover:scale-105 transform">Blog</Link>
