@@ -13,7 +13,7 @@ import { onAuthStateChanged, User } from 'firebase/auth';
 import { 
   Send, Loader2, CheckCircle, AlertCircle, LogIn, LogOut, Search, Type, 
   Rocket, Trash2, CheckSquare, Square, Upload, Briefcase, LayoutGrid, Key, 
-  Mail, Database, Globe, HardDrive, Cloud, FileText, Eye, Download, Users, 
+  Mail, Phone, Database, Globe, HardDrive, Cloud, FileText, Eye, Download, Users, 
   X, Sparkles, Filter, ArrowUpDown, RefreshCw, Star 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';

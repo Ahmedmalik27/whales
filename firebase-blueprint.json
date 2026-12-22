@@ -72,18 +72,21 @@
       "description": "Applicant submission with details and CV PDF.",
       "type": "object",
       "properties": {
-        "jobId": { "type": "string" },
-        "jobTitle": { "type": "string" },
-        "fullName": { "type": "string" },
-        "email": { "type": "string" },
-        "phone": { "type": "string" },
-        "portfolioUrl": { "type": "string" },
-        "coverLetter": { "type": "string" },
-        "resumeDataUrl": { "type": "string" },
-        "resumeFileName": { "type": "string" },
+        "jobId": { "type": "string", "maxLength": 100 },
+        "jobTitle": { "type": "string", "maxLength": 200 },
+        "fullName": { "type": "string", "maxLength": 150 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "portfolioUrl": { "type": "string", "maxLength": 500 },
+        "coverLetter": { "type": "string", "maxLength": 5000 },
+        "resumeDataUrl": { "type": "string", "maxLength": 960000 },
+        "resumeFileName": { "type": "string", "maxLength": 250 },
         "resumeFileSize": { "type": "number" },
         "status": { "type": "string", "enum": ["new", "reviewed", "shortlisted", "rejected"] },
-        "submittedAt": { "type": "string", "format": "date-time" }
+        "submittedAt": { "type": "string", "format": "date-time", "maxLength": 100 },
+        "atsScore": { "type": "number" },
+        "matchRating": { "type": "string", "enum": ["Top Match", "Strong Match", "Potential Match", "Low Match"] },
+        "atsAnalysis": { "type": "object" }
       },
       "required": ["jobId", "jobTitle", "fullName", "email", "phone", "resumeDataUrl", "resumeFileName"]
     }

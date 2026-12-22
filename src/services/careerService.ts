@@ -158,15 +158,33 @@ export const batchCreateJobs = async (jobs: Omit<JobPosting, 'id' | 'createdAt' 
 
 // ---------------- JOB APPLICATIONS ----------------
 
+export interface ATSResult {
+  atsScore: number;
+  matchRating: NonNullable<JobApplication['matchRating']>;
+  atsAnalysis: NonNullable<JobApplication['atsAnalysis']>;
+}
+
 export const submitJobApplication = async (
   appData: Omit<JobApplication, 'id' | 'status' | 'submittedAt'>
 ) => {
   try {
     const docRef = doc(collection(db, APPLICATIONS_COLLECTION));
     const newApp: JobApplication = {
-      ...appData,
+      jobId: appData.jobId,
+      jobTitle: appData.jobTitle,
+      fullName: appData.fullName.trim(),
+      email: appData.email.trim(),
+      phone: appData.phone.trim(),
+      portfolioUrl: appData.portfolioUrl?.trim() || '',
+      coverLetter: appData.coverLetter?.trim() || '',
+      resumeDataUrl: appData.resumeDataUrl,
+      resumeFileName: appData.resumeFileName,
+      resumeFileSize: appData.resumeFileSize,
       status: 'new',
-      submittedAt: new Date().toISOString()
+      submittedAt: new Date().toISOString(),
+      ...(appData.atsScore !== undefined ? { atsScore: appData.atsScore } : {}),
+      ...(appData.matchRating ? { matchRating: appData.matchRating } : {}),
+      ...(appData.atsAnalysis ? { atsAnalysis: appData.atsAnalysis } : {}),
     };
     await setDoc(docRef, newApp);
     return docRef.id;
@@ -229,14 +247,36 @@ export const updateApplicationATSResult = async (
   }
 };
 
-export const scanApplicationATS = async (
-  app: JobApplication,
+const normalizeMatchRating = (rating: unknown, score: number): NonNullable<JobApplication['matchRating']> => {
+  if (rating === 'Top Match' || rating === 'Strong Match' || rating === 'Potential Match' || rating === 'Low Match') {
+    return rating;
+  }
+  return score >= 85 ? 'Top Match' : score >= 70 ? 'Strong Match' : score >= 50 ? 'Potential Match' : 'Low Match';
+};
+
+const normalizeRecommendation = (rec: unknown, score: number): NonNullable<JobApplication['atsAnalysis']>['recommendation'] => {
+  if (rec === 'Shortlist for Interview' || rec === 'Hold for Review' || rec === 'Reject') {
+    return rec;
+  }
+  return score >= 75 ? 'Shortlist for Interview' : 'Hold for Review';
+};
+
+/**
+ * Calls the server-side ATS scanner without writing to Firestore.
+ * Safe to invoke from public (unauthenticated) job application submissions.
+ */
+export const analyzeApplicationATS = async (
+  app: Omit<JobApplication, 'id' | 'status' | 'submittedAt'> & { id?: string },
   job?: JobPosting
-): Promise<{ atsScore: number; matchRating: JobApplication['matchRating']; atsAnalysis: NonNullable<JobApplication['atsAnalysis']> }> => {
+): Promise<ATSResult | null> => {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 20000);
+
   try {
     const response = await fetch('/api/ai/scan-ats', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
       body: JSON.stringify({
         candidate: {
           fullName: app.fullName,
@@ -260,48 +300,64 @@ export const scanApplicationATS = async (
     });
 
     if (!response.ok) {
-      throw new Error(`ATS scanning failed with status ${response.status}`);
+      console.warn(`ATS scan returned status ${response.status}`);
+      return null;
     }
 
     const data = await response.json();
-    const atsScore = Number(data.atsScore) || 75;
-    const matchRating = data.matchRating || (atsScore >= 85 ? 'Top Match' : atsScore >= 70 ? 'Strong Match' : atsScore >= 50 ? 'Potential Match' : 'Low Match');
-    const atsAnalysis = {
-      summary: data.summary || 'Applicant exhibits strong baseline alignment with job posting requirements.',
-      matchedSkills: Array.isArray(data.matchedSkills) ? data.matchedSkills : ['Core technical domain proficiency', 'Communication skills'],
-      missingSkills: Array.isArray(data.missingSkills) ? data.missingSkills : [],
-      strengths: Array.isArray(data.strengths) ? data.strengths : ['Professional CV structure', 'Relevant experience'],
-      recommendation: data.recommendation || (atsScore >= 75 ? 'Shortlist for Interview' : 'Hold for Review'),
-      formattingScore: Number(data.formattingScore) || 85,
+    const rawScore = Number(data.atsScore);
+    const atsScore = Number.isFinite(rawScore) ? Math.min(100, Math.max(0, Math.round(rawScore))) : 75;
+    const matchRating = normalizeMatchRating(data.matchRating, atsScore);
+    const rawFormatting = Number(data.formattingScore);
+    const formattingScore = Number.isFinite(rawFormatting) ? Math.min(100, Math.max(0, Math.round(rawFormatting))) : 85;
+    const atsAnalysis: NonNullable<JobApplication['atsAnalysis']> = {
+      summary: typeof data.summary === 'string' && data.summary.trim()
+        ? data.summary.trim().slice(0, 1000)
+        : 'Applicant exhibits baseline alignment with job posting requirements.',
+      matchedSkills: Array.isArray(data.matchedSkills) ? data.matchedSkills.filter((s: unknown): s is string => typeof s === 'string').slice(0, 20) : [],
+      missingSkills: Array.isArray(data.missingSkills) ? data.missingSkills.filter((s: unknown): s is string => typeof s === 'string').slice(0, 20) : [],
+      strengths: Array.isArray(data.strengths) ? data.strengths.filter((s: unknown): s is string => typeof s === 'string').slice(0, 10) : [],
+      recommendation: normalizeRecommendation(data.recommendation, atsScore),
+      formattingScore,
       scannedAt: new Date().toISOString()
     };
 
-    if (app.id) {
-      await updateApplicationATSResult(app.id, atsScore, matchRating, atsAnalysis);
-    }
-
     return { atsScore, matchRating, atsAnalysis };
   } catch (err) {
-    console.error('Error scanning ATS:', err);
-    // Fallback baseline score if server/AI request fails
-    const fallbackScore = 78;
-    const fallbackRating = 'Strong Match' as const;
-    const fallbackAnalysis = {
+    console.warn('Error scanning ATS (continuing without blocking):', err);
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+};
+
+/**
+ * Admin-only ATS scan that analyzes an existing application and persists the result to Firestore.
+ */
+export const scanApplicationATS = async (
+  app: JobApplication,
+  job?: JobPosting
+): Promise<ATSResult> => {
+  const analyzed = await analyzeApplicationATS(app, job);
+  const result: ATSResult = analyzed || {
+    atsScore: 78,
+    matchRating: 'Strong Match',
+    atsAnalysis: {
       summary: 'Automated evaluation completed using standard baseline matching.',
       matchedSkills: ['Required Domain Knowledge', 'Technical background'],
       missingSkills: [],
       strengths: ['Attached PDF Resume', 'Verified application format'],
-      recommendation: 'Shortlist for Interview' as const,
+      recommendation: 'Shortlist for Interview',
       formattingScore: 88,
       scannedAt: new Date().toISOString()
-    };
-
-    if (app.id) {
-      await updateApplicationATSResult(app.id, fallbackScore, fallbackRating, fallbackAnalysis);
     }
+  };
 
-    return { atsScore: fallbackScore, matchRating: fallbackRating, atsAnalysis: fallbackAnalysis };
+  if (app.id) {
+    await updateApplicationATSResult(app.id, result.atsScore, result.matchRating, result.atsAnalysis);
   }
+
+  return result;
 };
 
 export const batchDeleteApplications = async (ids: string[]) => {

@@ -38,14 +38,40 @@ service cloud.firestore {
              data.status in ['open', 'closed'];
     }
 
+    function isValidAtsAnalysis(analysis) {
+      return analysis is map &&
+             analysis.keys().hasAll(['summary', 'matchedSkills', 'missingSkills', 'strengths', 'recommendation', 'formattingScore', 'scannedAt']) &&
+             analysis.keys().hasOnly(['summary', 'matchedSkills', 'missingSkills', 'strengths', 'recommendation', 'formattingScore', 'scannedAt']) &&
+             analysis.summary is string && analysis.summary.size() <= 1500 &&
+             analysis.matchedSkills is list && analysis.matchedSkills.size() <= 20 &&
+             (analysis.matchedSkills.size() == 0 || analysis.matchedSkills[0] is string) &&
+             analysis.missingSkills is list && analysis.missingSkills.size() <= 20 &&
+             (analysis.missingSkills.size() == 0 || analysis.missingSkills[0] is string) &&
+             analysis.strengths is list && analysis.strengths.size() <= 10 &&
+             (analysis.strengths.size() == 0 || analysis.strengths[0] is string) &&
+             analysis.recommendation in ['Shortlist for Interview', 'Hold for Review', 'Reject'] &&
+             analysis.formattingScore is number && analysis.formattingScore >= 0 && analysis.formattingScore <= 100 &&
+             analysis.scannedAt is string && analysis.scannedAt.size() <= 100;
+    }
+
     function isValidApplication(data) {
-      return data.jobId is string && data.jobId.size() <= 100 &&
-             data.jobTitle is string && data.jobTitle.size() <= 200 &&
-             data.fullName is string && data.fullName.size() <= 150 &&
-             data.email is string && data.email.size() <= 200 &&
-             data.phone is string && data.phone.size() <= 50 &&
-             data.resumeDataUrl is string && data.resumeDataUrl.size() <= 7000000 &&
-             data.resumeFileName is string && data.resumeFileName.size() <= 250;
+      return data.keys().hasAll(['jobId', 'jobTitle', 'fullName', 'email', 'phone', 'resumeDataUrl', 'resumeFileName']) &&
+             data.keys().hasOnly(['jobId', 'jobTitle', 'fullName', 'email', 'phone', 'portfolioUrl', 'coverLetter', 'resumeDataUrl', 'resumeFileName', 'resumeFileSize', 'status', 'submittedAt', 'atsScore', 'matchRating', 'atsAnalysis']) &&
+             data.jobId is string && data.jobId.size() > 0 && data.jobId.size() <= 100 &&
+             data.jobTitle is string && data.jobTitle.size() > 0 && data.jobTitle.size() <= 200 &&
+             data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 150 &&
+             data.email is string && data.email.size() > 0 && data.email.size() <= 200 &&
+             data.phone is string && data.phone.size() > 0 && data.phone.size() <= 50 &&
+             (!('portfolioUrl' in data) || (data.portfolioUrl is string && data.portfolioUrl.size() <= 500)) &&
+             (!('coverLetter' in data) || (data.coverLetter is string && data.coverLetter.size() <= 5000)) &&
+             data.resumeDataUrl is string && data.resumeDataUrl.size() > 0 && data.resumeDataUrl.size() <= 1000000 &&
+             data.resumeFileName is string && data.resumeFileName.size() > 0 && data.resumeFileName.size() <= 250 &&
+             (!('resumeFileSize' in data) || (data.resumeFileSize is number && data.resumeFileSize >= 0 && data.resumeFileSize <= 1000000)) &&
+             (!('status' in data) || data.status in ['new', 'reviewed', 'shortlisted', 'rejected']) &&
+             (!('submittedAt' in data) || (data.submittedAt is string && data.submittedAt.size() <= 100)) &&
+             (!('atsScore' in data) || (data.atsScore is number && data.atsScore >= 0 && data.atsScore <= 100)) &&
+             (!('matchRating' in data) || data.matchRating in ['Top Match', 'Strong Match', 'Potential Match', 'Low Match']) &&
+             (!('atsAnalysis' in data) || isValidAtsAnalysis(data.atsAnalysis));
     }
 
     // Default deny
@@ -69,8 +95,12 @@ service cloud.firestore {
 
     // Job Applications collection
     match /job_applications/{applicationId} {
-      allow create: if isValidApplication(request.resource.data);
-      allow read, update, delete: if isAdmin();
+      allow create: if isValidId(applicationId) &&
+                       isValidApplication(request.resource.data) &&
+                       request.resource.data.status == 'new';
+      allow read: if isAdmin();
+      allow update: if isAdmin() && isValidId(applicationId) && isValidApplication(request.resource.data);
+      allow delete: if isAdmin() && isValidId(applicationId);
     }
 
     // Blogs collection
