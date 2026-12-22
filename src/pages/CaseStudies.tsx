@@ -83,6 +83,33 @@ const CASE_STUDIES: CaseStudy[] = [
   },
 ];
 
+const MORE_WORK = [
+  {
+    name: 'Ichiban Stays',
+    url: 'https://ichibanstays.com',
+    sector: 'Short let management',
+    line: 'Short let management for UK landlords: property preparation, listing on Airbnb and Booking.com, guest support and monthly owner statements.',
+  },
+  {
+    name: 'Ichiban Capital',
+    url: 'https://ichibancapital.com',
+    sector: 'Property and commercial finance',
+    line: 'A specialist finance site covering buy-to-let, bridging and commercial lending, built around enquiry capture and a large lender network.',
+  },
+  {
+    name: 'Ichiban Estates',
+    url: 'https://ichibanestates.com',
+    sector: 'Property sales',
+    line: 'Property sales and new-development listings for London and international buyers, with structured property data and enquiry routing.',
+  },
+  {
+    name: 'Ichiban Academy',
+    url: 'https://ichibanacademy.com',
+    sector: 'Training platform',
+    line: 'A property finance training platform, built around course enrolment and lead capture.',
+  },
+];
+
 const CaseStudies = () => {
   return (
     <div className="pt-24 pb-20 px-6 md:px-[8%] min-h-screen bg-bg-base">
@@ -202,6 +229,35 @@ const CaseStudies = () => {
               </article>
             );
           })}
+        </div>
+
+        <h2 className="text-2xl md:text-3xl font-bold font-space-grotesk mt-20 mb-4">
+          More sites we have built
+        </h2>
+        <p className="text-text-muted leading-relaxed mb-8">
+          Alongside the stores above, we build and maintain the web platforms behind the Ichiban
+          Group companies, across property management, finance, sales and training.
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {MORE_WORK.map((item) => (
+            <a
+              key={item.url}
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block p-6 bg-white/5 border border-white/10 rounded-2xl hover:border-neon-blue/50 transition-all group"
+            >
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <h3 className="text-lg font-bold">{item.name}</h3>
+                <ExternalLink className="w-4 h-4 text-neon-blue shrink-0" />
+              </div>
+              <p className="text-[11px] font-bold text-neon-blue uppercase tracking-widest mb-3">
+                {item.sector}
+              </p>
+              <p className="text-text-muted text-sm leading-relaxed">{item.line}</p>
+            </a>
+          ))}
         </div>
 
         <div className="relative p-10 bg-neon-blue rounded-3xl overflow-hidden mt-20">
