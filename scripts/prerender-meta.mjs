@@ -11,11 +11,17 @@
  * Netlify serves a real file in preference to the /* -> /index.html rewrite, so
  * crawlers get the correct markup while the SPA still boots and takes over.
  *
+ * Blog posts are included: their metadata is pulled from Firestore at build
+ * time, the same published-blogs query the /sitemap.xml route uses. Without
+ * this, Google rendered the posts as empty pages and reported them as soft
+ * 404s. If Firestore cannot be reached the static routes are still written and
+ * the build continues - a blog outage must not break a deploy.
+ *
  * Run after `vite build`.
  */
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -210,6 +216,152 @@ function render(baseHtml, route) {
   return html;
 }
 
+/* ---------------------------------------------------------------------------
+ * Blog posts
+ * ------------------------------------------------------------------------- */
+
+/** Same defaults the /sitemap.xml route uses; overridden by the config file. */
+const FIREBASE_DEFAULTS = {
+  projectId: 'ai-studio-applet-webapp-154f4',
+  databaseId: 'ai-studio-a446ed7f-70ac-4b33-acf2-6caf25f3a985',
+  apiKey: 'AIzaSyBJirCMmeTQFTJsWo3XOJtVghS1WwAuh6o',
+};
+
+function firebaseConfig() {
+  const cfg = { ...FIREBASE_DEFAULTS };
+  try {
+    const p = join(ROOT, 'firebase-applet-config.json');
+    if (existsSync(p)) {
+      const file = JSON.parse(readFileSync(p, 'utf8'));
+      if (file.projectId) cfg.projectId = file.projectId;
+      if (file.firestoreDatabaseId) cfg.databaseId = file.firestoreDatabaseId;
+      if (file.apiKey) cfg.apiKey = file.apiKey;
+    }
+  } catch (err) {
+    console.warn('[prerender-meta] could not read firebase-applet-config.json:', err.message);
+  }
+  return cfg;
+}
+
+const str = (fields, key) => fields?.[key]?.stringValue || '';
+
+/** Trim a description to something search engines will actually show. */
+function clamp(text, max = 160) {
+  const clean = String(text).replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > 80 ? cut.slice(0, lastSpace) : cut).replace(/[,;:.\-]$/, '')}...`;
+}
+
+async function fetchBlogPosts() {
+  const { projectId, databaseId, apiKey } = firebaseConfig();
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/${databaseId}/documents:runQuery?key=${apiKey}`;
+  const query = {
+    structuredQuery: {
+      from: [{ collectionId: 'blogs' }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: 'status' },
+          op: 'EQUAL',
+          value: { stringValue: 'published' },
+        },
+      },
+    },
+  };
+
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(query),
+    });
+    if (!res.ok) {
+      console.warn(`[prerender-meta] blogs query returned ${res.status}; skipping blog pages`);
+      return [];
+    }
+    const json = await res.json();
+    const rows = Array.isArray(json) ? json : [];
+    return rows
+      .map((row) => row.document)
+      .filter(Boolean)
+      .map((doc) => {
+        const f = doc.fields || {};
+        return {
+          slug: str(f, 'slug'),
+          title: str(f, 'metaTitle') || str(f, 'title'),
+          description: str(f, 'metaDescription') || str(f, 'excerpt'),
+          image: str(f, 'coverImage'),
+          author: str(f, 'authorName'),
+          published: f.createdAt?.timestampValue || '',
+          modified: f.updatedAt?.timestampValue || f.createdAt?.timestampValue || '',
+          tags: (f.tags?.arrayValue?.values || []).map((v) => v.stringValue).filter(Boolean),
+        };
+      })
+      .filter((p) => p.slug && p.title);
+  } catch (err) {
+    console.warn('[prerender-meta] could not reach Firestore; skipping blog pages:', err.message);
+    return [];
+  }
+}
+
+function renderBlogPost(baseHtml, post) {
+  const url = `${ORIGIN}/blog/${post.slug}`;
+  // Several posts already end with a "| Whales" style suffix; don't double it up.
+  const title = /\bWhales\b/i.test(post.title) ? post.title : `${post.title} | Whales Solution`;
+  const description = clamp(post.description || post.title);
+  const image = /^https?:\/\//.test(post.image) ? post.image : OG_IMAGE;
+
+  let html = baseHtml;
+  html = setTitle(html, title);
+  html = setMeta(html, 'name', 'title', title);
+  html = setMeta(html, 'name', 'description', description);
+  if (post.tags.length) html = setMeta(html, 'name', 'keywords', post.tags.join(', '));
+  html = setMeta(html, 'property', 'og:title', title);
+  html = setMeta(html, 'property', 'og:description', description);
+  html = setMeta(html, 'property', 'og:url', url);
+  html = setMeta(html, 'property', 'og:image', image);
+  html = setMeta(html, 'property', 'og:type', 'article');
+  html = setMeta(html, 'name', 'twitter:title', title);
+  html = setMeta(html, 'name', 'twitter:description', description);
+  html = setMeta(html, 'name', 'twitter:image', image);
+  html = setCanonical(html, url);
+
+  const schema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'BlogPosting',
+        '@id': `${url}#article`,
+        headline: clamp(post.title, 110),
+        description,
+        image,
+        url,
+        mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+        author: { '@type': 'Organization', name: post.author || 'Whales Solution', url: `${ORIGIN}/` },
+        publisher: { '@id': ORG_ID },
+        ...(post.published ? { datePublished: post.published } : {}),
+        ...(post.modified ? { dateModified: post.modified } : {}),
+        ...(post.tags.length ? { keywords: post.tags.join(', ') } : {}),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${url}#breadcrumb`,
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${ORIGIN}/` },
+          { '@type': 'ListItem', position: 2, name: 'Blog', item: `${ORIGIN}/blog` },
+          { '@type': 'ListItem', position: 3, name: clamp(post.title, 80), item: url },
+        ],
+      },
+    ],
+  };
+
+  return html.replace(
+    /<\/head>/i,
+    `    <script type="application/ld+json">${JSON.stringify(schema)}<\/script>\n</head>`,
+  );
+}
+
 async function main() {
   const indexPath = join(DIST, 'index.html');
   if (!existsSync(indexPath)) {
@@ -230,7 +382,17 @@ async function main() {
     console.log(`[prerender-meta] ${route.path.padEnd(20)} -> ${route.title}`);
   }
 
-  console.log(`[prerender-meta] wrote ${written} pages with route-specific SEO tags`);
+  const posts = await fetchBlogPosts();
+  for (const post of posts) {
+    const html = renderBlogPost(base, post);
+    const outPath = join(DIST, 'blog', post.slug, 'index.html');
+    await mkdir(dirname(outPath), { recursive: true });
+    await writeFile(outPath, html, 'utf8');
+    written += 1;
+  }
+  console.log(`[prerender-meta] ${posts.length} blog posts prerendered`);
+
+  console.log(`[prerender-meta] wrote ${written} pages with page-specific SEO tags`);
 }
 
 main().catch((err) => {
